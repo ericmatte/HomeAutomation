@@ -25,7 +25,10 @@
           data:
             transition: 2
           target:
-            entity_id: light.bedroom_2
+            entity_id:
+            - light.bedroom_2
+            - light.upstairs_bathroom_open_closet
+            - light.bedroom_closed_closet
       Up_Press:
       - if:
         - condition: state
@@ -192,7 +195,11 @@
   conditions:
   - condition: time
     before: 02:00:00
-    after: 08:00:00
+    after: 09:30:00
+  - condition: state
+    entity_id: binary_sensor.everybody_is_sleeping
+    state:
+    - 'off'
   - condition: or
     conditions:
     - condition: trigger
@@ -200,25 +207,15 @@
       - lights_on
     - condition: state
       entity_id: light.bedroom_2
-      state: 'off'
+      state:
+      - 'off'
       for:
         hours: 0
-        minutes: 0
-        seconds: 30
+        minutes: 1
+        seconds: 0
     - condition: state
       entity_id: light.bedroom_2
       state: 'on'
-  - alias: If not everybody is sleeping
-    condition: not
-    conditions:
-    - condition: and
-      conditions:
-      - condition: state
-        entity_id: sensor.eric_phone_battery_state
-        state: charging
-      - condition: state
-        entity_id: sensor.caro_phone_battery_state
-        state: charging
   actions:
   - if:
     - condition: time
@@ -2624,6 +2621,11 @@
           target:
             entity_id: climate.heat_pump
           data: {}
+        - action: media_player.volume_set
+          target:
+            entity_id: media_player.sonos
+          data:
+            volume_level: 0.5
         - action: tts.speak
           metadata: {}
           data:
@@ -2639,6 +2641,11 @@
           target:
             entity_id: climate.heat_pump
           data: {}
+        - action: media_player.volume_set
+          target:
+            entity_id: media_player.sonos
+          data:
+            volume_level: 0.5
         - action: tts.speak
           metadata: {}
           target:
@@ -2646,7 +2653,8 @@
           data:
             cache: true
             media_player_entity_id: media_player.sonos
-            message: Allumage de la thermopompe
+            message: Allumage de la thermopompe en mode {{ 'intense' if state_attr('climate.heat_pump',
+              'fan_mode') == 'high' else 'auto' }}
             language: fr-CA
     - conditions:
       - condition: trigger
@@ -2666,6 +2674,11 @@
             entity_id: climate.heat_pump
           data:
             fan_mode: auto
+        - action: media_player.volume_set
+          target:
+            entity_id: media_player.sonos
+          data:
+            volume_level: 0.5
         - action: tts.speak
           metadata: {}
           target:
@@ -2682,6 +2695,11 @@
             entity_id: climate.heat_pump
           data:
             fan_mode: high
+        - action: media_player.volume_set
+          target:
+            entity_id: media_player.sonos
+          data:
+            volume_level: 0.5
         - action: tts.speak
           metadata: {}
           target:
@@ -3127,6 +3145,15 @@
   - condition: state
     entity_id: binary_sensor.everybody_is_sleeping
     state: 'off'
+  - condition: light.is_off
+    target:
+      entity_id: light.upstairs_bathroom_open_closet
+    options:
+      behavior: any
+      for:
+        hours: 0
+        minutes: 1
+        seconds: 0
   actions:
   - action: light.turn_on
     metadata: {}
@@ -3152,10 +3179,15 @@
         for: 00:00:00
     timeout:
       hours: 0
-      minutes: 0
+      minutes: 10
       seconds: 0
       milliseconds: 0
-    continue_on_timeout: false
+    continue_on_timeout: true
+  - action: light.turn_off
+    metadata: {}
+    target:
+      entity_id: light.upstairs_bathroom_open_closet
+    data: {}
   mode: restart
 - id: '1784317625421'
   alias: Closet door
