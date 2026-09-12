@@ -1,7 +1,6 @@
 """Les répliques des suspects sont des templates Jinja2 : on les rend ici comme
-Home Assistant le ferait, pour vérifier que la version tout public l'est vraiment
-— ni sacres ni joual — et que la version originale n'a pas été édulcorée au
-passage.
+Home Assistant le ferait, pour vérifier que le jeu est bien tout public — ni
+sacres ni joual. Il n'y a plus qu'une seule version.
 
     python3 -m unittest discover -s tests
 """
@@ -10,11 +9,7 @@ import unittest
 from pathlib import Path
 
 import yaml
-from jinja2 import Environment, Template
-
-# `bool` est un filtre ajouté par Home Assistant, absent de Jinja2 tout court.
-HA_ENV = Environment()
-HA_ENV.filters["bool"] = bool
+from jinja2 import Template
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,9 +23,9 @@ SWEARS = [
 
 # Marqueurs de joual : régionalismes, négations avalées et élisions familières.
 # Ce que le TTS prononcerait comme du québécois plutôt que du français standard.
-# Chacun est un fragment exact de la version originale — assez long pour ne pas
-# se déclencher sur la forme corrigée (« il arrêtait pas » et non « arrêtait
-# pas », qui matcherait aussi « il n'arrêtait pas »).
+# Chacun est un fragment exact du texte retiré — assez long pour ne pas se
+# déclencher sur la forme corrigée (« il arrêtait pas » et non « arrêtait pas »,
+# qui matcherait aussi « il n'arrêtait pas »).
 JOUAL = [
     "icite",
     "pantoute",
@@ -85,36 +80,26 @@ AUTOMATIONS = {item["id"]: item for item in load("automations.yaml") if "id" in 
 VARIABLES = SCRIPTS["mystery_suspect_speak"]["variables"]
 
 
-def render(which, suspect, kid_friendly, variant="", gun_seen=False, dress_seen=False):
-    """Rend `first_line` / `repeat_line` en chaînant les variables comme HA le fait.
-
-    Les variables d'un script sont rendues dans l'ordre et voient les
-    précédentes : la variante et son sélecteur passent donc par le même chemin
-    qu'en production.
-    """
-    context = {
-        "suspect": suspect,
-        "variant": variant,
-        "kid_friendly": kid_friendly,
-        "heiress_gun_seen": gun_seen,
-        "heiress_dress_seen": dress_seen,
-    }
-    for key in (f"{which}_original", f"{which}_kid", which):
-        context[key] = Template(VARIABLES[key]).render(**context)
-    return context[which]
+def render(which, suspect, variant="", gun_seen=False, dress_seen=False):
+    """Rend `first_line` / `repeat_line` comme Home Assistant le ferait."""
+    return Template(VARIABLES[which]).render(
+        suspect=suspect,
+        variant=variant,
+        heiress_gun_seen=gun_seen,
+        heiress_dress_seen=dress_seen,
+    )
 
 
-def every_line(kid_friendly):
+def every_line():
     """Toutes les répliques atteignables, tous suspects et états confondus."""
     for suspect in SUSPECTS:
         for variant in VARIANTS:
-            yield render("first_line", suspect, kid_friendly, variant=variant)
+            yield render("first_line", suspect, variant=variant)
             for gun_seen in (False, True):
                 for dress_seen in (False, True):
                     yield render(
                         "repeat_line",
                         suspect,
-                        kid_friendly,
                         variant=variant,
                         gun_seen=gun_seen,
                         dress_seen=dress_seen,
@@ -133,14 +118,6 @@ def inspector_messages(steps):
                 yield from inspector_messages(step[branch])
 
 
-def render_inspector(message, kid_friendly):
-    def is_state(entity_id, state):
-        assert entity_id == "input_boolean.mystery_kid_friendly", entity_id
-        return state == ("on" if kid_friendly else "off")
-
-    return Template(message).render(is_state=is_state)
-
-
 def hardcoded_lines(node):
     """Les répliques écrites en dur dans un script, où qu'elles soient."""
     if isinstance(node, dict):
@@ -154,82 +131,44 @@ def hardcoded_lines(node):
             yield from hardcoded_lines(value)
 
 
-def render_kid_off(text):
-    """Rend une réplique en mode normal ; les autres templates restent bruts."""
-    if "mystery_kid_friendly" not in text:
-        return text
-    return render_inspector(text, kid_friendly=False)
-
-
-def custom_lines(kid_friendly):
+def custom_lines():
     """Les répliques ponctuelles, passées en dur par les automations."""
     for automation in AUTOMATIONS.values():
         for action in automation.get("actions", []):
             if action.get("action") != "script.mystery_suspect_speak":
                 continue
             data = action.get("data", {})
-            if not data.get("custom_line"):
-                continue
-            if kid_friendly and data.get("custom_line_kid"):
-                yield data["custom_line_kid"]
-            else:
+            if data.get("custom_line"):
                 yield data["custom_line"]
 
 
-class VersionToutPublic(unittest.TestCase):
+class ToutLeJeuEstToutPublic(unittest.TestCase):
     def assertPropre(self, line, banned):
         for word in banned:
             self.assertNotIn(word, line.lower(), f"« {word} » dans : {line}")
 
     def test_aucun_sacre_dans_les_temoignages(self):
-        for line in every_line(kid_friendly=True):
+        for line in every_line():
             self.assertPropre(line, SWEARS)
 
     def test_aucun_joual_dans_les_temoignages(self):
-        for line in every_line(kid_friendly=True):
+        for line in every_line():
             self.assertPropre(line, JOUAL)
 
     def test_les_repliques_ponctuelles_sont_nettoyees(self):
-        for line in custom_lines(kid_friendly=True):
+        for line in custom_lines():
             self.assertPropre(line, SWEARS + JOUAL)
 
-    def test_le_denouement_evite_le_joual(self):
-        """Seule réplique de l'inspecteur en joual : « j'ai trouvé de quoi qui »."""
-        messages = list(inspector_messages(SCRIPTS["mystery_denouement"]["sequence"]))
-        victoire = next(m for m in messages if "C'est exact" in m)
-        self.assertIn("quelque chose qui", render_inspector(victoire, True))
-        self.assertIn("de quoi qui", render_inspector(victoire, False))
-
-    def test_les_autres_repliques_de_l_inspecteur_sont_deja_standard(self):
-        """Il parle un français soutenu partout ailleurs — rien à décliner."""
+    def test_le_denouement_est_nettoye(self):
         for message in inspector_messages(SCRIPTS["mystery_denouement"]["sequence"]):
-            if "C'est exact" in message:
+            self.assertPropre(message, SWEARS + JOUAL)
+
+    def test_aucune_replique_en_dur_ne_sacre(self):
+        for name, script in SCRIPTS.items():
+            if not name.startswith("mystery_"):
                 continue
-            for word in SWEARS + JOUAL:
-                self.assertNotIn(word, message.lower(), f"« {word} » dans : {message}")
-
-
-class VersionOriginale(unittest.TestCase):
-    def test_elle_sacre_toujours(self):
-        original = " ".join(every_line(kid_friendly=False)).lower()
-        for swear in SWEARS:
-            self.assertIn(swear, original)
-
-    def test_elle_parle_toujours_joual(self):
-        original = " ".join(every_line(kid_friendly=False)).lower()
-        for marker in ("icite", "pantoute", "heille", "y'er"):
-            self.assertIn(marker, original)
-
-    def test_les_repliques_ponctuelles_gardent_leur_accent(self):
-        self.assertIn("où c'est que", " ".join(custom_lines(kid_friendly=False)))
-
-    def test_chaque_marqueur_de_joual_vise_vraiment_une_replique(self):
-        """Sinon un marqueur mal orthographié passerait tous les tests."""
-        corpus = " ".join(
-            list(every_line(kid_friendly=False)) + list(custom_lines(kid_friendly=False))
-        ).lower()
-        for marker in SWEARS + JOUAL:
-            self.assertIn(marker, corpus, f"« {marker} » ne vise plus rien")
+            for text in hardcoded_lines(script):
+                self.assertPropre(text, SWEARS + JOUAL)
 
 
 class EnqueteContinueApresLesTemoignages(unittest.TestCase):
@@ -289,54 +228,32 @@ class HeriereFusilUneSeuleFois(unittest.TestCase):
         self.assertTrue(self.render("heiress_laundry", gun_seen=False))
 
 
-class VersionOriginaleIntacte(unittest.TestCase):
-    """Filet de sécurité : option décochée, le jeu doit être mot pour mot celui
-    d'avant l'ajout du mode tout public.
-
-    L'instantané couvre les 48 rendus de témoignages et les 9 répliques en dur
-    (inspecteur, indices, dénouement). S'il casse, c'est que la version originale
-    a bougé — soit c'est voulu et il faut régénérer le fichier, soit c'est une
-    fuite du mode tout public dans la partie normale.
-
-    Régénéré le 2026-08-29, quand le robot est sorti des témoignages pour ne
-    plus servir que d'indice sur le mur d'images.
+class JoualRetireDuJeu(unittest.TestCase):
+    """La fixture garde le texte en joual qui a été retiré du jeu. Elle ne sert
+    plus qu'à deux choses : prouver qu'aucun marquer banni n'est mal orthographié
+    (sinon il laisserait passer n'importe quoi), et qu'aucune de ces répliques ne
+    se rejoue quelque part.
     """
 
     @staticmethod
-    def snapshot():
-        with open(ROOT / "tests/fixtures/mystery_original_lines.txt", encoding="utf-8") as f:
-            return dict(row.rstrip("\n").split("\t", 1) for row in f if row.strip())
+    def retirees():
+        path = ROOT / "tests/fixtures/mystery_joual_lines.txt"
+        rows = path.read_text(encoding="utf-8").splitlines()
+        return {row for row in rows if row.strip() and not row.startswith("#")}
 
-    def test_les_temoignages_sont_inchanges(self):
-        expected = self.snapshot()
-        for key, before in expected.items():
-            kind, _, rest = key.partition("|")
-            if kind == "message":
-                continue
-            suspect, variant, gun, dress = rest.split("|")
-            now = render(
-                kind,
-                suspect,
-                kid_friendly=False,
-                variant=variant,
-                gun_seen=bool(int(gun)),
-                dress_seen=bool(int(dress)),
-            )
-            self.assertEqual(" ".join(now.split()), before, f"{key} a changé")
+    def test_chaque_marqueur_banni_vise_vraiment_du_texte_retire(self):
+        corpus = " ".join(self.retirees()).lower()
+        for marker in SWEARS + JOUAL:
+            self.assertIn(marker, corpus, f"« {marker} » ne vise plus rien")
 
-    def test_les_repliques_en_dur_sont_inchangees(self):
-        expected = {v for k, v in self.snapshot().items() if k.startswith("message|")}
-        actual = set()
-        for name, script in SCRIPTS.items():
-            if not name.startswith("mystery_"):
-                continue
-            for text in hardcoded_lines(script):
-                actual.add(" ".join(render_kid_off(text).split()))
-        self.assertEqual(expected, actual)
+    def test_aucune_replique_retiree_ne_se_rejoue(self):
+        jouees = {" ".join(line.split()) for line in every_line()}
+        jouees |= {" ".join(line.split()) for line in custom_lines()}
+        self.assertEqual(set(), self.retirees() & jouees)
 
 
 class MemeEnquete(unittest.TestCase):
-    """Seule la formulation change : l'intrigue est la même des deux côtés."""
+    """Le nettoyage n'a touché que la formulation : l'intrigue est intacte."""
 
     INDICES = {
         "gardener": ["scie", "Majordome", "atelier"],
@@ -346,72 +263,35 @@ class MemeEnquete(unittest.TestCase):
 
     def test_chaque_temoignage_garde_ses_indices(self):
         for suspect, indices in self.INDICES.items():
-            for kid_friendly in (True, False):
-                line = render("first_line", suspect, kid_friendly)
-                for indice in indices:
-                    self.assertIn(
-                        indice.lower(),
-                        line.lower(),
-                        f"{suspect} (kid={kid_friendly}) a perdu « {indice} »",
-                    )
+            line = render("first_line", suspect)
+            for indice in indices:
+                self.assertIn(
+                    indice.lower(),
+                    line.lower(),
+                    f"{suspect} a perdu « {indice} »",
+                )
 
     def test_la_robe_reste_l_entree_en_matiere_de_la_buanderie(self):
-        for kid_friendly in (True, False):
-            line = render("first_line", "heiress", kid_friendly, variant="laundry")
-            self.assertIn("robe", line.lower())
-            self.assertIn("linge sale", line.lower())
-
-    def test_les_deux_versions_ont_le_meme_nombre_de_phrases(self):
-        for suspect in SUSPECTS:
-            for variant in VARIANTS:
-                for gun_seen in (False, True):
-                    for dress_seen in (False, True):
-                        for which in ("first_line", "repeat_line"):
-                            kwargs = dict(
-                                variant=variant,
-                                gun_seen=gun_seen,
-                                dress_seen=dress_seen,
-                            )
-                            kid = render(which, suspect, True, **kwargs)
-                            original = render(which, suspect, False, **kwargs)
-                            self.assertEqual(
-                                len(kid.split(".")),
-                                len(original.split(".")),
-                                f"{which} / {suspect} : la structure a bougé",
-                            )
+        line = render("first_line", "heiress", variant="laundry")
+        self.assertIn("robe", line.lower())
+        self.assertIn("linge sale", line.lower())
 
 
-REGLAGES_DE_DEPART = ("player_name", "start_delay", "explicit_mode", "real_actors")
+REGLAGES_DE_DEPART = ("player_name", "start_delay", "real_actors")
 
-# Les deux réglages qui gardent un défaut, et pourquoi : partir tout de suite
-# est le cas courant, et se tromper ne coûte qu'une attente ; la version sans
-# sacres est celle qu'on veut si personne ne choisit, parce que la lâcher devant
-# le mauvais public ne se rattrape pas. Les deux autres décrivent la partie et
-# doivent être posés explicitement.
-DEFAUTS_DE_DEPART = {"start_delay": 0, "explicit_mode": False}
+# Le seul réglage qui garde un défaut, et pourquoi : partir tout de suite est le
+# cas courant, et se tromper ne coûte qu'une attente. Les autres décrivent la
+# partie et doivent être posés explicitement.
+DEFAUTS_DE_DEPART = {"start_delay": 0}
 
 MISE_EN_PLACE = "checklist"
 
 DESCRIPTIONS_ATTENDUES = {
-    "explicit_mode": "Sacres et joual.",
     "real_actors": "Coupe les voix de l'Héritière et du Jardinier.",
 }
 
 
 class ScriptWiring(unittest.TestCase):
-    def test_le_helper_existe(self):
-        self.assertIn("mystery_kid_friendly", CONFIG["input_boolean"])
-
-    def test_le_script_de_depart_expose_la_case_a_cocher(self):
-        field = SCRIPTS["mystery_start"]["fields"]["explicit_mode"]
-        self.assertIn("boolean", field["selector"])
-        self.assertTrue(field["required"])
-
-    def test_le_script_de_depart_pose_le_helper(self):
-        sequence = yaml.dump(SCRIPTS["mystery_start"]["sequence"], allow_unicode=True)
-        self.assertIn("input_boolean.mystery_kid_friendly", sequence)
-        self.assertIn("not (explicit_mode | bool)", sequence)
-
     def test_les_reglages_du_script_de_depart_sont_obligatoires(self):
         """Aucun défaut : chaque appel doit fournir explicitement ses réglages."""
         for name in REGLAGES_DE_DEPART:
@@ -427,18 +307,6 @@ class ScriptWiring(unittest.TestCase):
             set(SCRIPTS["mystery_start"]["fields"]),
             set(REGLAGES_DE_DEPART) | {MISE_EN_PLACE},
         )
-
-    def test_le_mode_est_lu_depuis_le_helper(self):
-        self.assertIn(
-            "input_boolean.mystery_kid_friendly", VARIABLES["kid_friendly"]
-        )
-
-    def test_le_reset_ne_touche_pas_au_reglage(self):
-        """Le réglage est choisi au départ : un reset de partie ne l'efface pas."""
-        sequence = yaml.dump(
-            SCRIPTS["mystery_reset_state"]["sequence"], allow_unicode=True
-        )
-        self.assertNotIn("mystery_kid_friendly", sequence)
 
     def test_le_helper_vrais_acteurs_existe(self):
         self.assertIn("mystery_real_actors", CONFIG["input_boolean"])
@@ -458,22 +326,6 @@ class ScriptWiring(unittest.TestCase):
             SCRIPTS["mystery_reset_state"]["sequence"], allow_unicode=True
         )
         self.assertNotIn("mystery_real_actors", sequence)
-
-    def test_la_replique_ponctuelle_retombe_sur_l_originale(self):
-        """Sans variante fournie, `custom_line` sert dans les deux versions."""
-        template = Template(VARIABLES["spoken_custom_line"])
-        self.assertEqual(
-            template.render(kid_friendly=True, custom_line="A", custom_line_kid=""),
-            "A",
-        )
-        self.assertEqual(
-            template.render(kid_friendly=True, custom_line="A", custom_line_kid="B"),
-            "B",
-        )
-        self.assertEqual(
-            template.render(kid_friendly=False, custom_line="A", custom_line_kid="B"),
-            "A",
-        )
 
 
 class VraisActeursCoupentLaVoixSaufMajordome(unittest.TestCase):
@@ -675,14 +527,12 @@ class LeRobotNeSertQuAuxIndices(unittest.TestCase):
     """
 
     def test_aucun_temoignage_ne_parle_du_robot(self):
-        for kid_friendly in (True, False):
-            for line in every_line(kid_friendly):
-                self.assertNotIn("robot", line.lower(), f"« {line[:70]}… »")
+        for line in every_line():
+            self.assertNotIn("robot", line.lower(), f"« {line[:70]}… »")
 
     def test_aucune_replique_ponctuelle_ne_parle_du_robot(self):
-        for kid_friendly in (True, False):
-            for line in custom_lines(kid_friendly):
-                self.assertNotIn("robot", line.lower(), f"« {line[:70]}… »")
+        for line in custom_lines():
+            self.assertNotIn("robot", line.lower(), f"« {line[:70]}… »")
 
     def test_un_temoignage_ne_deplace_plus_le_robot(self):
         sequence = yaml.dump(
@@ -833,39 +683,36 @@ class LeCouloirNeClignotePlusDansLaV2(unittest.TestCase):
         )
 
 
-class ExplicitModeInverseLeHelper(unittest.TestCase):
-    """Le champ du script est inversé, le helper ne l'est pas : décocher
-    « Explicit mode » doit allumer mystery_kid_friendly, que tout le jeu lit
-    comme « version nettoyée ». Se tromper de sens sortirait les sacres devant
-    le mauvais public — et ça ne se rattrape pas en cours de partie.
+class PlusDeModeExplicite(unittest.TestCase):
+    """Le choix de version a disparu : il ne reste que la version nettoyée. Un
+    reste de plomberie rallumerait un aiguillage que plus personne ne pose, donc
+    dont l'état ne serait jamais celui qu'on croit.
     """
 
-    def version_nettoyee(self, explicit_mode):
-        step = next(
-            s for s in SCRIPTS["mystery_start"]["sequence"]
-            if "mystery_kid_friendly" in yaml.dump(s, allow_unicode=True)
-        )
-        return HA_ENV.from_string(step["if"]).render(explicit_mode=explicit_mode) == "True"
+    RESTES = ("explicit_mode", "mystery_kid_friendly", "custom_line_kid")
 
-    def test_decoche_le_jeu_est_nettoye(self):
-        self.assertTrue(self.version_nettoyee(False))
+    def test_rien_ne_subsiste_dans_la_configuration(self):
+        partout = yaml.dump([SCRIPTS, AUTOMATIONS, CONFIG], allow_unicode=True)
+        for reste in self.RESTES:
+            self.assertNotIn(reste, partout)
 
-    def test_coche_le_jeu_sacre(self):
-        self.assertFalse(self.version_nettoyee(True))
+    def test_le_helper_n_existe_plus(self):
+        self.assertNotIn("mystery_kid_friendly", CONFIG["input_boolean"])
 
-    def test_le_defaut_est_la_version_nettoyee(self):
-        """Un appel qui omet le champ ne doit jamais tomber sur les sacres."""
-        field = SCRIPTS["mystery_start"]["fields"]["explicit_mode"]
-        self.assertFalse(field["default"])
-        self.assertTrue(self.version_nettoyee(field["default"]))
+    def test_les_repliques_n_ont_plus_de_variante(self):
+        for key in ("first_line", "repeat_line", "line"):
+            self.assertIn(key, VARIABLES)
+            for suffixe in ("_kid", "_original"):
+                self.assertNotIn(key + suffixe, VARIABLES)
 
-    def test_la_branche_allume_puis_eteint_le_bon_helper(self):
-        step = next(
-            s for s in SCRIPTS["mystery_start"]["sequence"]
-            if "mystery_kid_friendly" in yaml.dump(s, allow_unicode=True)
-        )
-        self.assertEqual(step["then"][0]["action"], "input_boolean.turn_on")
-        self.assertEqual(step["else"][0]["action"], "input_boolean.turn_off")
+    def test_le_script_de_depart_ne_propose_plus_le_choix(self):
+        for field in SCRIPTS["mystery_start"]["fields"]:
+            self.assertNotIn(field, self.RESTES)
+
+    def test_la_doc_ne_parle_plus_de_deux_versions(self):
+        doc = (ROOT / "dashboards/mystery-dialogues.md").read_text(encoding="utf-8")
+        for reste in self.RESTES + ("Explicit mode", "tout public**"):
+            self.assertNotIn(reste, doc)
 
 
 class LesTroisPreuvesNAllumentPlusLaTele(unittest.TestCase):

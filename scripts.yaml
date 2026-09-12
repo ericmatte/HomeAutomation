@@ -1048,13 +1048,6 @@ mystery_start:
           step: 1
       required: true
       default: 0
-    explicit_mode:
-      name: Explicit mode
-      description: Sacres et joual.
-      selector:
-        boolean: {}
-      required: true
-      default: false
     real_actors:
       name: Real actors
       description: Coupe les voix de l'Héritière et du Jardinier.
@@ -1083,17 +1076,6 @@ mystery_start:
     target:
       entity_id: input_boolean.escape_v2_active
   - action: script.mystery_reset_state
-  - alias: Le champ est inversé, pas le helper — mystery_kid_friendly veut
-      toujours dire « version nettoyée active », et tout le jeu le lit ainsi
-    if: '{{ not (explicit_mode | bool) }}'
-    then:
-    - action: input_boolean.turn_on
-      target:
-        entity_id: input_boolean.mystery_kid_friendly
-    else:
-    - action: input_boolean.turn_off
-      target:
-        entity_id: input_boolean.mystery_kid_friendly
   - if: '{{ real_actors | bool }}'
     then:
     - action: input_boolean.turn_on
@@ -1284,14 +1266,6 @@ mystery_suspect_speak:
         text:
           multiline: true
       default: ''
-    custom_line_kid:
-      name: Custom line (version tout public)
-      description: Variante de `custom_line` jouée quand la partie tourne sans sacres
-        ni joual. Laissée vide, `custom_line` sert dans les deux versions.
-      selector:
-        text:
-          multiline: true
-      default: ''
     variant:
       name: Variant
       description: Objet qui a déclenché le suspect. Ne change que l'entrée en matière,
@@ -1314,35 +1288,7 @@ mystery_suspect_speak:
       \  or (suspect == 'heiress' and is_testimony and variant == 'laundry') }}"
     room_light: "{{ {'gardener': 'light.downstairs_hallway_light',\n    'heiress':
       '',\n    'butler': 'light.dining_room_pendants'}[suspect] }}"
-    kid_friendly: "{{ is_state('input_boolean.mystery_kid_friendly', 'on') | bool }}"
-    spoken_custom_line: "{{ custom_line_kid if kid_friendly and custom_line_kid\n
-      \  else custom_line }}"
-    # Les deux versions disent strictement la même chose — mêmes suspects, mêmes
-    # objets, mêmes pistes. Seuls le registre et les sacres changent : l'originale
-    # est en joual, la version tout public en français standard.
-    first_line_original: >-
-      {% if suspect == 'gardener' %} Hé, c'est quoi cette histoire de détective ?
-      Moi, j'ai rien vu, je le jure. J'ai passé la soirée icite, dans l'atelier,
-      à aiguiser ma scie rouge. Vraiment chill man. Mais si tu veux mon avis, le
-      Majordome, lui y'er louche en tabarnak: il arrêtait pas de tourner autour de
-      la salle à manger avec sa bouteille de vin, le câlice. Monte donc voir de ce
-      côté-là. {% elif suspect ==
-      'heiress' %} {% if variant == 'laundry' %} Heille ! Fouillez pas dans mon
-      linge sale, vous autres ! Ma robe de soirée est là-dedans, pis oui, elle est
-      tachée. Mais c'est du vin, ça, pas du sang ! On m'en a renversé un plein
-      verre dessus. {% else %} Heille, mon fusil ?! Ben voyons donc, c'est pas ce
-      que vous pensez pantoute ! OK, oui, je l'ai caché dans la trappe du foyer,
-      mais je m'en suis jamais servie, j'vous le jure ! Je suis une femme ben
-      distinguée quand même, on va pas me faire passer pour une calice de
-      criminelle ! Non madame. {% endif %} Si vous cherchez de quoi avancer, c'est
-      pas moi qu'il faut regarder. Moi, j'irais fouiller l'étagère à vins — il
-      doit bien se cacher quelque chose là-dedans. {% else %} Vous avez sonné pour le
-      service ? À votre entière disposition. J'ai servi le vin toute la soirée,
-      comme il se doit. Un service irréprochable. L'Héritière, en revanche, ne
-      décolérait pas contre la victime : une sordide histoire d'héritage. Et
-      puisque vous fouillez, examinez donc la robe de celle-ci dans la buanderie.
-      Elle avait fait toute qu'un drama ce soir au souper ! {% endif %}
-    first_line_kid: >-
+    first_line: >-
       {% if suspect == 'gardener' %} Hé, c'est quoi cette histoire de détective ?
       Moi, je n'ai rien vu, je le jure. J'ai passé la soirée ici, dans l'atelier,
       à aiguiser ma scie rouge. Une soirée bien tranquille. Mais si tu veux mon
@@ -1363,25 +1309,7 @@ mystery_suspect_speak:
       revanche, ne décolérait pas contre la victime : une sordide histoire
       d'héritage. Et puisque vous fouillez, examinez donc la robe de celle-ci dans
       la buanderie. Elle avait fait tout un drame ce soir au souper ! {% endif %}
-    first_line: '{{ first_line_kid if kid_friendly else first_line_original }}'
-    repeat_line_original: >-
-      {% if suspect == 'gardener' %} J'te l'ai déjà dit. J'étais dans l'atelier
-      toute la soirée. Cherche ailleurs. Va voir le soulon de Majordome et sa
-      bouteille de vin. {% elif suspect == 'heiress' %} {% if heiress_gun_seen and
-      heiress_dress_seen %} Heille, tabarnak, lâchez mes affaires tranquilles ! Ni
-      le fusil ni ma robe ont rapport là-dedans, je vous le jure. {% elif
-      heiress_gun_seen %} Girouette de St-Miséricorde! Vas-tu bien lâchez mes
-      affaires ? Le fusil, ça prouve rien pantoute, je vous le jure. {% else %}
-      Câlice, lâchez mes affaires tranquilles ! Ma robe, c'est rien que du vin
-      renversé, je vous le jure. {% endif %} Pis arrêtez de me niaiser avec ça.
-      J'lai vu le Majordome,
-      y'avait un sac à vin contenant sa meilleur bouteille, y'a clairement laisser
-      des traces de son passage dans le sac ! {% else %} Le service, toujours le
-      service. Le vin était... parfait. Enfin, presque. Je n'ai rien vu de suspect
-      de mon côté. Aller donc voir l'Héritière, elle a été bien plus agitée que
-      moi ce soir. Et si vous voulez mon avis, le Jardinier est un peu louche lui
-      aussi. Il traîne toujours dans son atelier, à bricoler. {% endif %}
-    repeat_line_kid: >-
+    repeat_line: >-
       {% if suspect == 'gardener' %} Je te l'ai déjà dit. J'étais dans l'atelier
       toute la soirée. Cherche ailleurs. Va voir le Majordome et sa bouteille de
       vin. {% elif suspect == 'heiress' %} {% if heiress_gun_seen and
@@ -1398,8 +1326,7 @@ mystery_suspect_speak:
       de mon côté. Allez donc voir l'Héritière, elle a été bien plus agitée que
       moi ce soir. Et si vous voulez mon avis, le Jardinier est un peu louche lui
       aussi. Il traîne toujours dans son atelier, à bricoler. {% endif %}
-    repeat_line: '{{ repeat_line_kid if kid_friendly else repeat_line_original }}'
-    line: "{{ spoken_custom_line if custom_line\n   else (first_line if is_state(done_flag,
+    line: "{{ custom_line if custom_line\n   else (first_line if is_state(done_flag,
       'off') else repeat_line) }}"
     speech_seconds: '{{ [(line.split() | count / 2.3) | round(0, ''ceil'') | int,
       8] | max }}'
@@ -1553,10 +1480,8 @@ mystery_denouement:
         on_terminal: true
         message: >-
           Le Majordome. C'est exact, détective ! Appelez-moi Henri, vous l'avez
-          mérité. J'ai trouvé {{ 'quelque chose' if
-          is_state('input_boolean.mystery_kid_friendly', 'on') else 'de quoi' }}
-          qui pourrait vous intéresser : cliquez sur le bouton lorsque vous
-          serez prêt.
+          mérité. J'ai trouvé quelque chose qui pourrait vous intéresser :
+          cliquez sur le bouton lorsque vous serez prêt.
     - alias: Le helper survit à un rechargement de page ; l'événement, lui, ne
         sert qu'à réveiller tout de suite un terminal déjà ouvert
       action: input_text.set_value

@@ -10,15 +10,9 @@
 **Où sort chaque voix** — 📞 téléphone (salon) · 🔊 Sonos (salon, tout le groupe
 entend) · 🖥️ terminal du bureau (sous-sol, texte affiché **et** voix).
 
-**Version tout public — c'est celle par défaut.** Laissée décochée, la case
-_Explicit mode_ de `script.mystery_start` allume
-`input_boolean.mystery_kid_friendly`, et les personnages jouent les variantes 👶
-signalées plus bas : ni sacres ni joual, du français standard. Il faut cocher
-_Explicit mode_ pour obtenir la version originale.
-
-L'intrigue ne bouge pas d'un pouce — mêmes suspects, mêmes objets, mêmes pistes,
-même coupable. Seule la formulation change. Les répliques sans bloc 👶 sont déjà
-en français standard et servent telles quelles dans les deux versions.
+**Une seule version, tout public.** Le jeu n'a plus de variante en joual : tout
+le monde parle un français standard, sans sacres. Il n'y a rien à cocher au
+départ.
 
 **Vrais acteurs** — la case _Real actors_ de `script.mystery_start` allume
 `input_boolean.mystery_real_actors`. Le Jardinier et l'Héritière ne sont alors
@@ -79,14 +73,7 @@ Deux preuves sur trois. Vous y êtes presque : une dernière et le dossier s'ouv
 **T5** 🖥️ — Bonne réponse.
 
 ```
-Le Majordome. C'est exact, détective ! Appelez-moi Henri, vous l'avez mérité. J'ai trouvé de quoi qui pourrait vous intéresser : retournez au mur d'images.
-```
-
-👶 **T5 tout public** — sa seule tournure familière ; partout ailleurs
-l'inspecteur parle déjà un français soutenu.
-
-```
-... J'ai trouvé quelque chose qui pourrait vous intéresser : ...
+Le Majordome. C'est exact, détective ! Appelez-moi Henri, vous l'avez mérité. J'ai trouvé quelque chose qui pourrait vous intéresser : retournez au mur d'images.
 ```
 
 **T6** 🖥️ — Mauvaise réponse.
@@ -167,16 +154,10 @@ Un instant, détective, je consulte mon dossier.
 
 ## 🌿 Le Jardinier — atelier au sous-sol, sur l'Echo
 
-> ⚠️ Sa voix passe par le TTS d'Amazon, qui **mange les élisions familières**.
-> Si une réplique sort marmonnée, c'est là qu'il faut regarder.
+> ⚠️ Sa voix passe par le TTS d'Amazon, qui **avale les apostrophes et les
+> élisions**. Si une réplique sort marmonnée, c'est là qu'il faut regarder.
 
 **T16** — Première fois qu'on ouvre la porte de l'atelier.
-
-```
-Hé, c'est quoi cette histoire de détective ? Moi, j'ai rien vu, je le jure. J'ai passé la soirée icite, dans l'atelier, à aiguiser ma scie rouge. Vraiment chill man. Mais si tu veux mon avis, le Majordome, lui y'er louche en tabarnak: il arrêtait pas de tourner autour de la salle à manger avec sa bouteille de vin, le câlice. Monte donc voir de ce côté-là.
-```
-
-👶 **T16 tout public**
 
 ```
 Hé, c'est quoi cette histoire de détective ? Moi, je n'ai rien vu, je le jure. J'ai passé la soirée ici, dans l'atelier, à aiguiser ma scie rouge. Une soirée bien tranquille. Mais si tu veux mon avis, le Majordome, lui, il est assez louche : il n'arrêtait pas de tourner autour de la salle à manger avec sa bouteille de vin. Monte donc voir de ce côté-là.
@@ -185,24 +166,13 @@ Hé, c'est quoi cette histoire de détective ? Moi, je n'ai rien vu, je le jure.
 **T17** — Les fois suivantes.
 
 ```
-J'te l'ai déjà dit. J'étais dans l'atelier toute la soirée. Cherche ailleurs. Va voir le soulon de Majordome et sa bouteille de vin.
-```
-
-👶 **T17 tout public**
-
-```
 Je te l'ai déjà dit. J'étais dans l'atelier toute la soirée. Cherche ailleurs. Va voir le Majordome et sa bouteille de vin.
 ```
 
 **T18** — Marmonnements dans son atelier, pendant que le Majordome parle à la porte-patio. Sert à révéler où il se trouve.
 
-```
-Hmm hmm... voyons voir... non, pas celle-là... mais où c'est que j'ai mis ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon, bon... Hmm hmm... voyons voir... non, pas celle-là... mais où c'est que j'ai mis ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon, bon...
-```
-
-👶 **T18 tout public** — passée par le champ `custom_line_kid` de
-`script.mystery_suspect_speak`, depuis l'automation « Mystery - Butler at patio
-door ».
+_Passée par le champ `custom_line` de `script.mystery_suspect_speak`, depuis
+l'automation « Mystery - Butler at patio door »._
 
 ```
 Hmm hmm... voyons voir... non, pas celle-là... mais où est-ce que j'ai mis ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon, bon... Hmm hmm... voyons voir... non, pas celle-là... mais où est-ce que j'ai mis ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon, bon...
@@ -217,34 +187,16 @@ Elle a **deux déclencheurs**. L'entrée en matière change, la suite est la mê
 **T19** — Première fois, si on touche à la trappe du foyer (le fusil).
 
 ```
-Heille, mon fusil ?! Ben voyons donc, c'est pas ce que vous pensez pantoute ! OK, oui, je l'ai caché dans la trappe du foyer, mais je m'en suis jamais servie, j'vous le jure ! Je suis une femme ben distinguée quand même, on va pas me faire passer pour une calice de criminelle ! Non madame.
-```
-
-👶 **T19 tout public**
-
-```
 Hé, mon fusil ?! Mais non, ce n'est pas du tout ce que vous pensez ! Oui, je l'ai caché dans la trappe du foyer, mais je ne m'en suis jamais servie, je vous le jure ! Je suis une femme très distinguée, on ne va pas me faire passer pour une criminelle ! Non madame.
 ```
 
 **T20** — Première fois, si on ouvre la porte de la buanderie (sa robe tachée).
 
 ```
-Heille ! Fouillez pas dans mon linge sale, vous autres ! Ma robe de soirée est là-dedans, pis oui, elle est tachée. Mais c'est du vin, ça, pas du sang ! On m'en a renversé un plein verre dessus.
-```
-
-👶 **T20 tout public**
-
-```
 Hé ! Ne fouillez pas dans mon linge sale ! Ma robe de soirée est là-dedans, et oui, elle est tachée. Mais c'est du vin, ça, pas du sang ! On m'en a renversé un plein verre dessus.
 ```
 
 **T21** — La suite, enchaînée après T19 **ou** T20.
-
-```
-Si vous cherchez de quoi avancer, c'est pas moi qu'il faut regarder. Moi, j'irais fouiller l'étagère à vins — il doit bien se cacher quelque chose là-dedans.
-```
-
-👶 **T21 tout public**
 
 ```
 Si vous cherchez de quoi avancer, ce n'est pas moi qu'il faut regarder. Moi, j'irais fouiller l'étagère à vins — il doit bien se cacher quelque chose là-dedans.
@@ -259,22 +211,10 @@ juste après.
 **T22-1a** — Seule la trappe du fusil a été trouvée.
 
 ```
-Girouette de St-Miséricorde! Vas-tu bien lâchez mes affaires ? Le fusil, ça prouve rien pantoute, je vous le jure.
-```
-
-👶 **T22-1a tout public**
-
-```
 Enfin ! Voulez-vous bien lâcher mes affaires ? Le fusil, ça ne prouve rien du tout, je vous le jure.
 ```
 
 **T22-1b** — Seule la robe a été trouvée.
-
-```
-Câlice, lâchez mes affaires tranquilles ! Ma robe, c'est rien que du vin renversé, je vous le jure.
-```
-
-👶 **T22-1b tout public**
 
 ```
 Franchement, laissez mes affaires tranquilles ! Ma robe, ce n'est rien que du vin renversé, je vous le jure.
@@ -283,22 +223,10 @@ Franchement, laissez mes affaires tranquilles ! Ma robe, ce n'est rien que du vi
 **T22-1c** — Les deux ont été trouvées.
 
 ```
-Heille, tabarnak, lâchez mes affaires tranquilles ! Ni le fusil ni ma robe ont rapport là-dedans, je vous le jure.
-```
-
-👶 **T22-1c tout public**
-
-```
 Mais enfin, laissez mes affaires tranquilles ! Ni le fusil ni ma robe n'ont de rapport là-dedans, je vous le jure.
 ```
 
 **T22-2** — Enchaînement après T22-1\*
-
-```
-Pis arrêtez de me niaiser avec ça. J'lai vu le Majordome, y'avait un sac à vin contenant sa meilleur bouteille, y'a clairement laisser des traces de son passage dans le sac !
-```
-
-👶 **T22-2 tout public**
 
 ```
 Et arrêtez de m'embêter avec ça. Je l'ai vu, le Majordome, il avait un sac à vin contenant sa meilleure bouteille, il a clairement laissé des traces de son passage dans le sac !
@@ -311,26 +239,13 @@ Et arrêtez de m'embêter avec ça. Je l'ai vu, le Majordome, il avait un sac à
 **T23** — Première fois qu'on clique le bouton de service sur l'étagère à vins.
 
 ```
-Vous avez sonné pour le service ? À votre entière disposition. J'ai servi le vin toute la soirée, comme il se doit. Un service irréprochable. L'Héritière, en revanche, ne décolérait pas contre la victime : une sordide histoire d'héritage. Et puisque vous fouillez, examinez donc la robe de celle-ci dans la buanderie. Elle avait fait toute qu'un drama ce soir au souper !
-```
-
-👶 **T23 tout public** — le Majordome parle déjà un français châtié : seule sa
-chute change.
-
-```
-... Elle avait fait tout un drame ce soir au souper !
+Vous avez sonné pour le service ? À votre entière disposition. J'ai servi le vin toute la soirée, comme il se doit. Un service irréprochable. L'Héritière, en revanche, ne décolérait pas contre la victime : une sordide histoire d'héritage. Et puisque vous fouillez, examinez donc la robe de celle-ci dans la buanderie. Elle avait fait tout un drame ce soir au souper !
 ```
 
 **T24** — Les fois suivantes.
 
 ```
-Le service, toujours le service. Le vin était... parfait. Enfin, presque. Je n'ai rien vu de suspect de mon côté. Aller donc voir l'Héritière, elle a été bien plus agitée que moi ce soir. Et si vous voulez mon avis, le Jardinier est un peu louche lui aussi. Il traîne toujours dans son atelier, à bricoler.
-```
-
-👶 **T24 tout public**
-
-```
-... Allez donc voir l'Héritière, elle a été bien plus agitée que moi ce soir. ...
+Le service, toujours le service. Le vin était... parfait. Enfin, presque. Je n'ai rien vu de suspect de mon côté. Allez donc voir l'Héritière, elle a été bien plus agitée que moi ce soir. Et si vous voulez mon avis, le Jardinier est un peu louche lui aussi. Il traîne toujours dans son atelier, à bricoler.
 ```
 
 **T25a** — Quand on ouvre la porte-patio. Le Jardinier marmonne (T18) en même temps.
