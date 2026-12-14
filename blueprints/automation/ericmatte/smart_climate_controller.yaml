@@ -1,409 +1,499 @@
 blueprint:
-  name: 🌡️ Contrôleur climatique intelligent
-  description: |
-    Orchestre une thermopompe et des thermostats auxiliaires (plinthes) à l'année, avec bascule hiver/été pilotée par un `input_boolean`.
-
-    - ⚡ **Déclencheur** : changement de présence, seuils de température extérieure, horaires clés (début/fin confort hiver), franchissement des bornes de la bande morte intérieure (été), ou bascule du mode été.
-    - 🎯 **Action hiver** : thermopompe sur consigne effective (confort si plage horaire + présence, sinon nuit/absence), auxiliaires à -2 °C en suiveur. Si extérieur < seuil minimum → thermopompe OFF et auxiliaires prennent le relais à +0,5 °C.
-    - 🎯 **Action été** : auxiliaires épinglés au plancher (jamais de chauffage), puis cooling piloté par la température **intérieure** — la température extérieure ne sert plus qu'à un verrou bas.
-    - 🌡️ **Bande morte été** : intérieur ≥ consigne + 0,5 °C → cooling ; intérieur ≤ consigne − 1 °C → OFF ; entre les deux → on garde l'état courant. Évite les cycles courts autour du setpoint.
-    - 🔒 **Verrou extérieur été** : sous `summer_min_outside_temp`, climatiser n'a plus de sens (ouvrir les fenêtres suffit) → thermopompe OFF, même s'il fait encore chaud dedans. Hystérésis de +1 °C avant de relancer.
-    - ✋ **Actions manuelles** : changer la consigne ou couper la thermopompe ne déclenche pas l'automation ; elle reprend seulement au prochain déclencheur prévu.
-    - ⏱️ **Anti-flicker seuil extérieur** : la température extérieure doit rester du même côté du seuil pendant 5 min avant de déclencher ON/OFF — pas d'oscillation quand la valeur frôle le seuil.
-
-    ```
-                          ┌──────────────────┐
-                          │  summer_mode ?   │
-                          └────────┬─────────┘
-                       OFF ────────┴──────── ON
-                        │                     │
-                  ┌─────▼─────┐         ┌─────▼─────────────────┐
-                  │  HIVER    │         │  ÉTÉ                  │
-                  └─────┬─────┘         │  aux → floor (pin)    │
-                        │               └─────┬─────────────────┘
-              ext < min_outside_temp ?        │
-                   ┌────┴────┐         personne à la maison ?
-                  OUI       NON              ┌─┴─┐
-                   │         │              NON OUI
-            ┌──────▼──┐  ┌───▼─────┐         │    │
-            │ HP OFF  │  │ HP ON   │      ┌──▼─┐  │
-            │ aux +0.5│  │ consigne│      │OFF │  │
-            └─────────┘  │ effect. │      └────┘  │
-                         │ aux −2  │      ext < verrou (hyst. +1) ?
-                         └─────────┘             ┌─┴─┐
-                                                OUI  NON
-                                                 │    │
-                                            ┌────▼─┐ ┌▼──────────────────────────┐
-                                            │HP OFF│ │ int ≥ cible + 0,5 → COOL  │
-                                            └──────┘ │ int ≤ cible − 1   → OFF   │
-                                                     │ sinon → état inchangé     │
-                                                     └───────────────────────────┘
-    ```
-
+  name: "\U0001F321️ Contrôleur climatique intelligent"
+  description: "Orchestre une thermopompe et des thermostats auxiliaires (plinthes)
+    à l'année, avec bascule hiver/été pilotée par un `input_boolean`.\n\n- ⚡ **Déclencheur**
+    : changement de présence, seuils de température extérieure, horaires clés (début/fin
+    confort hiver), franchissement des bornes de la bande morte intérieure (été),
+    bascule du mode été, ou déclenchement manuel (`automation.trigger`).\n- \U0001F3AF
+    **Action hiver (confort)** : dans la plage confort avec quelqu'un à la maison
+    → thermopompe sur la consigne de confort, auxiliaires à -2 °C en suiveur. Si extérieur
+    < seuil minimum → thermopompe OFF et auxiliaires prennent le relais à +0,5 °C.\n-
+    \U0001F319 **Action hiver (nuit/absence)** : hors plage confort ou maison vide
+    → si l'extérieur est sous le **seuil de nuit** (et au-dessus du minimum de la
+    thermopompe), la thermopompe reste allumée à la **consigne de nuit** et les auxiliaires
+    descendent à leur **consigne de secours**. Sinon → thermopompe OFF et auxiliaires
+    à la consigne nuit/absence. Reprise au début de la plage confort ou au retour
+    à la maison.\n- ❄️ **Hystérésis seuil de nuit** : la thermopompe démarre sous
+    le seuil et ne s'arrête qu'au-dessus de seuil + 1 °C ; les déclencheurs du seuil
+    de nuit demandent 10 min du même côté et sont ignorés pendant la plage confort.
+    Pour désactiver la règle, mettre le seuil de nuit sous le minimum de la thermopompe.\n-
+    \U0001F3AF **Action été** : auxiliaires épinglés au plancher (jamais de chauffage),
+    puis cooling piloté par la température **intérieure** — la température extérieure
+    ne sert plus qu'à un verrou bas.\n- \U0001F321️ **Bande morte été** : intérieur
+    ≥ consigne + 0,5 °C → cooling ; intérieur ≤ consigne − 1 °C → OFF ; entre les
+    deux → on garde l'état courant. Évite les cycles courts autour du setpoint.\n-
+    \U0001F512 **Verrou extérieur été** : sous `summer_min_outside_temp`, climatiser
+    n'a plus de sens (ouvrir les fenêtres suffit) → thermopompe OFF, même s'il fait
+    encore chaud dedans. Hystérésis de +1 °C avant de relancer.\n- ✋ **Actions manuelles**
+    : changer la consigne ou couper la thermopompe ne déclenche pas l'automation ;
+    elle reprend seulement au prochain déclencheur prévu.\n- ⏱️ **Anti-flicker seuil
+    extérieur** : la température extérieure doit rester du même côté du seuil pendant
+    5 min avant de déclencher ON/OFF — pas d'oscillation quand la valeur frôle le
+    seuil.\n- \U0001F6E0️ **Correctif 2026-11** : le réglage du mode ventilateur est
+    maintenant un `if` ; avant, une `condition` arrêtait la séquence quand le ventilateur
+    était déjà sur le bon mode, et les auxiliaires n'étaient jamais mis à consigne
+    −2 °C.\n\n```\n                      ┌──────────────────┐\n                      │
+    \ summer_mode ?   │\n                      └────────┬─────────┘\n                   OFF
+    ────────┴──────── ON\n                    │                     │\n              ┌─────▼─────┐
+    \        ┌─────▼─────────────────┐\n              │  HIVER    │         │  ÉTÉ
+    \                 │\n              └─────┬─────┘         │  aux → floor (pin)
+    \   │\n                    │               └─────┬─────────────────┘\n         nuit
+    ou maison vide ?            │\n               ┌────┴────┐         personne à la
+    maison ?\n              OUI       NON              ┌─┴─┐\n               │         │
+    \             NON OUI\n  min ≤ ext < seuil nuit ?│              │    │\n        ┌──────┴──────┐
+    \ │            ┌──▼─┐  │\n       OUI           NON │            │OFF │  │\n ┌──────▼──────┐
+    ┌────▼────────┐      └────┘  │\n │ HP nuit 18  │ │ HP OFF      │              │\n
+    │ aux secours │ │ aux = nuit  │              │\n └─────────────┘ └─────────────┘
+    \             │\n          ext < min_outside_temp ?   ext < verrou (hyst. +1)
+    ?\n               ┌────┴────┐                 ┌─┴─┐\n              OUI       NON
+    \              OUI  NON\n               │         │                 │    │\n        ┌──────▼──┐
+    \ ┌───▼─────┐      ┌────▼─┐ ┌▼──────────────────────────┐\n        │ HP OFF  │
+    \ │ HP ON   │      │HP OFF│ │ int ≥ cible + 0,5 → COOL  │\n        │ aux +0.5│
+    \ │ confort │      └──────┘ │ int ≤ cible − 1   → OFF   │\n        └─────────┘
+    \ │ aux −2  │               │ sinon → état inchangé     │\n                     └─────────┘
+    \              └───────────────────────────┘\n```\n"
   domain: automation
   input:
-    # ---- Paramètres communs ----
     heat_pump:
-      name: 🌀 Thermopompe
+      name: "\U0001F300 Thermopompe"
       description: L'entité principale de la thermopompe.
       selector:
         entity:
-          domain: climate
-
+          domain:
+          - climate
+          multiple: false
+          reorder: false
     aux_thermostats:
-      name: 🔥 Thermostats auxiliaires
+      name: "\U0001F525 Thermostats auxiliaires"
       description: Un ou plusieurs thermostats auxiliaires (plinthes).
       selector:
         entity:
-          domain: climate
+          domain:
+          - climate
           multiple: true
-
+          reorder: false
     outside_temp_sensor:
-      name: 🌡️ Capteur de température extérieure
-      description: Sonde extérieure utilisée pour les seuils hiver (min thermopompe) et été (besoin de refroidir).
+      name: "\U0001F321️ Capteur de température extérieure"
+      description: Sonde extérieure utilisée pour les seuils hiver (min thermopompe,
+        seuil de nuit) et été (besoin de refroidir).
       selector:
         entity:
-          domain: sensor
-
+          domain:
+          - sensor
+          multiple: false
+          reorder: false
     anybody_home:
-      name: 🏠 Capteur de présence
-      description: Binary sensor agrégé — `on` = au moins une personne à la maison, `off` = maison vide.
+      name: "\U0001F3E0 Capteur de présence"
+      description: Binary sensor agrégé — `on` = au moins une personne à la maison,
+        `off` = maison vide.
       selector:
         entity:
-          domain: binary_sensor
-
+          domain:
+          - binary_sensor
+          multiple: false
+          reorder: false
     fan_mode:
-      name: 🌀 Mode du ventilateur
-      description: Mode du ventilateur à appliquer sur la thermopompe en hiver et en été.
+      name: "\U0001F300 Mode du ventilateur"
+      description: Mode du ventilateur à appliquer sur la thermopompe en hiver et
+        en été.
       default: auto
       selector:
         select:
           options:
-            - auto
-            - low
-            - med
-            - high
-            - quiet
-
+          - auto
+          - low
+          - med
+          - high
+          - quiet
+          multiple: false
+          custom_value: false
+          sort: false
     summer_mode:
-      name: 🔀 Bascule mode été
-      description: >
-        Input boolean qui détermine le mode actif.
-        ON = été (climatisation). OFF = hiver (comportement original).
-        Câblable à une switch physique pour un override matériel.
+      name: "\U0001F500 Bascule mode été"
+      description: 'Input boolean qui détermine le mode actif. ON = été (climatisation).
+        OFF = hiver (comportement original). Câblable à une switch physique pour un
+        override matériel.
+
+        '
       selector:
         entity:
-          domain: input_boolean
-
-    # ---- Paramètres du mode hiver ----
+          domain:
+          - input_boolean
+          multiple: false
+          reorder: false
     min_outside_temp:
       name: ❄️ Température extérieure minimum pour la thermopompe
-      description: >
-        En dessous de cette température, la thermopompe est coupée et les
-        thermostats auxiliaires prennent le relais.
+      description: 'En dessous de cette température, la thermopompe est coupée et
+        les thermostats auxiliaires prennent le relais.
+
+        '
       default: -10
       selector:
         number:
-          min: -30
-          max: 10
-          unit_of_measurement: "°C"
+          min: -30.0
+          max: 10.0
+          unit_of_measurement: °C
           mode: box
-
+          step: 1.0
     target_temp:
       name: ❄️ Température cible
       description: Température de confort normale en hiver.
       default: 21
       selector:
         number:
-          min: 16
-          max: 25
-          unit_of_measurement: "°C"
+          min: 16.0
+          max: 25.0
+          unit_of_measurement: °C
           mode: slider
-
+          step: 1.0
     away_night_temp:
       name: ❄️ Consigne nuit/absence
-      description: Température à utiliser quand tout le monde est parti ou pendant les heures de nuit.
+      description: 'Consigne des thermostats auxiliaires quand tout le monde est parti
+        ou pendant les heures de nuit, lorsque la thermopompe est éteinte.
+
+        '
       default: 18
       selector:
         number:
-          min: 16
-          max: 25
-          unit_of_measurement: "°C"
+          min: 16.0
+          max: 25.0
+          unit_of_measurement: °C
           mode: slider
+          step: 1.0
+    night_hp_below_outside_temp:
+      name: "\U0001F319 Seuil extérieur pour garder la thermopompe la nuit"
+      description: 'La nuit ou en absence, si l''extérieur est sous ce seuil (et au-dessus
+        du minimum de la thermopompe), la thermopompe reste allumée à la consigne
+        de nuit au lieu de laisser les plinthes chauffer. Elle s''arrête au-dessus
+        de seuil + 1 °C. Mettre une valeur sous le minimum de la thermopompe pour
+        désactiver.
 
+        '
+      default: 0
+      selector:
+        number:
+          min: -30.0
+          max: 15.0
+          unit_of_measurement: °C
+          mode: box
+          step: 1.0
+    night_heat_pump_temp:
+      name: "\U0001F319 Consigne de nuit de la thermopompe"
+      description: Consigne de la thermopompe quand elle reste allumée la nuit ou
+        en absence.
+      default: 18
+      selector:
+        number:
+          min: 16.0
+          max: 25.0
+          unit_of_measurement: °C
+          mode: slider
+          step: 1.0
+    night_aux_backup_temp:
+      name: "\U0001F319 Consigne de secours des auxiliaires la nuit"
+      description: 'Consigne des thermostats auxiliaires pendant que la thermopompe
+        chauffe la nuit. Plus basse que la consigne de nuit de la thermopompe pour
+        que les plinthes ne servent que de filet de sécurité.
+
+        '
+      default: 16
+      selector:
+        number:
+          min: 10.0
+          max: 22.0
+          unit_of_measurement: °C
+          mode: slider
+          step: 0.5
     use_target_from:
       name: ❄️ Début de la plage "confort"
       description: Heure à laquelle la consigne de confort devient active (hiver).
-      default: "07:00"
+      default: 07:00
       selector:
-        time:
-
+        time: {}
     use_target_until:
       name: ❄️ Fin de la plage "confort"
-      description: Heure à laquelle la consigne nuit/absence devient active en hiver.
-      default: "22:00"
+      description: Heure à laquelle le mode nuit/absence devient actif en hiver.
+      default: '22:00'
       selector:
-        time:
-
-    # ---- Paramètres du mode été ----
+        time: {}
     summer_target_temp:
       name: ☀️ Température cible
       description: Température intérieure cible en été.
       default: 20
       selector:
         number:
-          min: 18
-          max: 28
-          unit_of_measurement: "°C"
+          min: 18.0
+          max: 28.0
+          unit_of_measurement: °C
           mode: slider
-
+          step: 1.0
     summer_min_outside_temp:
       name: ☀️ Température extérieure minimum pour la climatisation
-      description: >
-        En dessous de cette température, climatiser n'a plus de sens (ouvrir les
-        fenêtres suffit) et la thermopompe est coupée, même si l'intérieur est
-        encore chaud. Hystérésis de +1 °C avant de relancer.
+      description: 'En dessous de cette température, climatiser n''a plus de sens
+        (ouvrir les fenêtres suffit) et la thermopompe est coupée, même si l''intérieur
+        est encore chaud. Hystérésis de +1 °C avant de relancer.
+
+        '
       default: 15
       selector:
         number:
-          min: 5
-          max: 25
-          unit_of_measurement: "°C"
+          min: 5.0
+          max: 25.0
+          unit_of_measurement: °C
           mode: box
-
+          step: 1.0
     aux_summer_floor:
       name: ☀️ Plancher des thermostats auxiliaires
-      description: >
-        En mode été, les plinthes auxiliaires sont fixées à cette consigne
-        basse pour qu'elles ne déclenchent jamais de chauffage.
+      description: 'En mode été, les plinthes auxiliaires sont fixées à cette consigne
+        basse pour qu''elles ne déclenchent jamais de chauffage.
+
+        '
       default: 16
       selector:
         number:
-          min: 10
-          max: 18
-          unit_of_measurement: "°C"
+          min: 10.0
+          max: 18.0
+          unit_of_measurement: °C
           mode: slider
-
+          step: 1.0
 mode: single
-
 trigger:
-  # ---- Triggers communs (both modes) ----
-  - id: anybody_home
-    platform: state
-    entity_id:
-      - !input anybody_home
-
-  - id: summer_mode_toggle
-    platform: state
-    entity_id: !input summer_mode
-
-  # ---- Triggers hiver ----
-  - id: outside_below_min
-    platform: numeric_state
-    entity_id: !input outside_temp_sensor
-    below: !input min_outside_temp
-
-  - id: outside_above_min
-    platform: numeric_state
-    entity_id: !input outside_temp_sensor
-    above: !input min_outside_temp
-
-  - id: time_from
-    platform: time
-    at: !input use_target_from
-
-  - id: time_until
-    platform: time
-    at: !input use_target_until
-
-  # ---- Triggers été ----
-  # Verrou extérieur, debounce 5 min : évite le flicker quand la temp extérieure oscille
-  # autour du seuil. Le trigger de relâche est décalé de 1°C (hystérésis) pour matcher la
-  # variable `outside_lockout`.
-  - id: outside_lockout_on
-    platform: numeric_state
-    entity_id: !input outside_temp_sensor
-    below: !input summer_min_outside_temp
-    for:
-      minutes: 5
-
-  - id: outside_lockout_off
-    platform: numeric_state
-    entity_id: !input outside_temp_sensor
-    value_template: "{{ (state.state | float(0)) - 1 }}"
-    above: !input summer_min_outside_temp
-    for:
-      minutes: 5
-
-  # Bornes de la bande morte intérieure : ce sont les seuls moments où la décision de
-  # climatiser peut changer, donc les seuls où l'automation a besoin de se réveiller.
-  # value_template décale la valeur pour la comparer directement à summer_target_temp
-  # (déjà un !input numérique).
-  - id: inside_above_target
-    platform: numeric_state
-    entity_id: !input heat_pump
-    value_template: "{{ (state.attributes.current_temperature | float(0)) - 0.5 }}"
-    above: !input summer_target_temp
-
-  - id: inside_below_target
-    platform: numeric_state
-    entity_id: !input heat_pump
-    value_template: "{{ (state.attributes.current_temperature | float(0)) + 1 }}"
-    below: !input summer_target_temp
-
+- id: anybody_home
+  platform: state
+  entity_id:
+  - !input anybody_home
+- id: summer_mode_toggle
+  platform: state
+  entity_id: !input summer_mode
+- id: outside_below_min
+  platform: numeric_state
+  entity_id: !input outside_temp_sensor
+  below: !input min_outside_temp
+- id: outside_above_min
+  platform: numeric_state
+  entity_id: !input outside_temp_sensor
+  above: !input min_outside_temp
+- id: outside_below_night
+  platform: numeric_state
+  entity_id: !input outside_temp_sensor
+  below: !input night_hp_below_outside_temp
+  for:
+    minutes: 10
+- id: outside_above_night
+  platform: numeric_state
+  entity_id: !input outside_temp_sensor
+  value_template: '{{ (state.state | float(0)) - 1 }}'
+  above: !input night_hp_below_outside_temp
+  for:
+    minutes: 10
+- id: time_from
+  platform: time
+  at: !input use_target_from
+- id: time_until
+  platform: time
+  at: !input use_target_until
+- id: outside_lockout_on
+  platform: numeric_state
+  entity_id: !input outside_temp_sensor
+  below: !input summer_min_outside_temp
+  for:
+    minutes: 5
+- id: outside_lockout_off
+  platform: numeric_state
+  entity_id: !input outside_temp_sensor
+  value_template: '{{ (state.state | float(0)) - 1 }}'
+  above: !input summer_min_outside_temp
+  for:
+    minutes: 5
+- id: inside_above_target
+  platform: numeric_state
+  entity_id: !input heat_pump
+  value_template: '{{ (state.attributes.current_temperature | float(0)) - 0.5 }}'
+  above: !input summer_target_temp
+- id: inside_below_target
+  platform: numeric_state
+  entity_id: !input heat_pump
+  value_template: '{{ (state.attributes.current_temperature | float(0)) + 1 }}'
+  below: !input summer_target_temp
 variables:
   heat_pump: !input heat_pump
   aux_thermostats: !input aux_thermostats
   outside_temp_sensor: !input outside_temp_sensor
   anybody_home: !input anybody_home
-  # Winter
   min_outside_temp: !input min_outside_temp
   target_temp: !input target_temp
   away_night_temp: !input away_night_temp
+  night_hp_below: !input night_hp_below_outside_temp
+  night_hp_temp: !input night_heat_pump_temp
+  night_aux_backup: !input night_aux_backup_temp
   use_target_from: !input use_target_from
   use_target_until: !input use_target_until
   fan_mode: !input fan_mode
-  # Summer (mostly derived from summer_target_temp to keep inputs minimal)
   summer_mode: !input summer_mode
   summer_target_temp: !input summer_target_temp
   summer_min_outside_temp: !input summer_min_outside_temp
   cool_on_margin: 0.5
   cool_off_margin: 1
   aux_summer_floor: !input aux_summer_floor
-  # Triggers valides par mode : un trigger propre à l'autre saison ne doit pas
-  # continuer l'exécution (ex. use_target_until ne doit pas agir en été).
-  common_trigger_ids: ["anybody_home", "summer_mode_toggle"]
-  summer_trigger_ids: "{{ common_trigger_ids + ['outside_lockout_on', 'outside_lockout_off', 'inside_above_target', 'inside_below_target'] }}"
-  winter_trigger_ids: "{{ common_trigger_ids + ['outside_below_min', 'outside_above_min', 'time_from', 'time_until'] }}"
-  # Determine which target temperature to use (winter)
-  effective_target_temp: >
-    {% if use_target_from <= now().strftime('%H:%M:%S') < use_target_until and not is_state(anybody_home, 'off') %}
-      {{ target_temp }}
-    {% else %}
-      {{ away_night_temp }}
-    {% endif %}
-
+  common_trigger_ids:
+  - anybody_home
+  - summer_mode_toggle
+  - manual
+  night_trigger_ids:
+  - outside_below_night
+  - outside_above_night
+  summer_trigger_ids: '{{ common_trigger_ids + [''outside_lockout_on'', ''outside_lockout_off'',
+    ''inside_above_target'', ''inside_below_target''] }}'
+  winter_trigger_ids: '{{ common_trigger_ids + night_trigger_ids + [''outside_below_min'',
+    ''outside_above_min'', ''time_from'', ''time_until''] }}'
+  is_comfort: '{{ use_target_from <= now().strftime(''%H:%M:%S'') < use_target_until
+    and not is_state(anybody_home, ''off'') }}'
 action:
-  - variables:
-      outside_temp: "{{ states(outside_temp_sensor) | float(0) }}"
-      heat_pump_state: "{{ state_attr(heat_pump, 'hvac_action') }}"
-      heat_pump_temp: "{{ state_attr(heat_pump, 'temperature') | float(effective_target_temp) }}"
-      is_summer: "{{ is_state(summer_mode, 'on') }}"
+- variables:
+    trigger_id: '{{ trigger.id | default(''manual'', true) }}'
+    outside_temp: '{{ states(outside_temp_sensor) | float(0) }}'
+    heat_pump_temp: '{{ state_attr(heat_pump, ''temperature'') | float(target_temp)
+      }}'
+    heat_pump_is_on: '{{ states(heat_pump) not in [''off'', ''unavailable'', ''unknown'']
+      }}'
+    is_summer: '{{ is_state(summer_mode, ''on'') }}'
+- choose:
+  - conditions:
+    - condition: template
+      value_template: '{{ is_summer and trigger_id in summer_trigger_ids }}'
+    sequence:
+    - variables:
+        inside_temp: '{{ state_attr(heat_pump, ''current_temperature'') | float(0)
+          }}'
+        outside_lockout: '{{ outside_temp < (summer_min_outside_temp | float) + (0
+          if heat_pump_is_on else 1) }}'
+        should_cool: '{% if not is_state(anybody_home, ''on'') %} {{ false }} {% elif
+          outside_lockout %} {{ false }} {% elif inside_temp >= (summer_target_temp
+          | float) + cool_on_margin %} {{ true }} {% elif inside_temp <= (summer_target_temp
+          | float) - cool_off_margin %} {{ false }} {% else %} {{ heat_pump_is_on
+          }} {% endif %}
 
-  - choose:
-      # ===================== SUMMER MODE =====================
-      - conditions:
-          - condition: template
-            value_template: "{{ is_summer and trigger.id in summer_trigger_ids }}"
+          '
+    - service: climate.set_temperature
+      target:
+        entity_id: '{{ aux_thermostats }}'
+      data:
+        temperature: '{{ aux_summer_floor }}'
+    - if:
+      - condition: template
+        value_template: '{{ not should_cool }}'
+      then:
+      - service: climate.turn_off
+        target:
+          entity_id: '{{ heat_pump }}'
+      else:
+      - service: climate.set_temperature
+        target:
+          entity_id: '{{ heat_pump }}'
+        data:
+          temperature: '{{ summer_target_temp }}'
+          hvac_mode: cool
+      - delay:
+          seconds: 2
+      - if:
+        - condition: template
+          value_template: '{{ state_attr(heat_pump, ''fan_mode'') != fan_mode }}'
+        then:
+        - service: climate.set_fan_mode
+          target:
+            entity_id: '{{ heat_pump }}'
+          data:
+            fan_mode: '{{ fan_mode }}'
+  - conditions:
+    - condition: template
+      value_template: "{{ not is_summer and trigger_id in winter_trigger_ids\n   and
+        not (trigger_id in night_trigger_ids and is_comfort) }}\n"
+    sequence:
+    - choose:
+      - alias: Nuit ou absence
+        conditions:
+        - condition: template
+          value_template: '{{ not is_comfort }}'
         sequence:
-          - variables:
-              inside_temp: "{{ state_attr(heat_pump, 'current_temperature') | float(0) }}"
-              heat_pump_is_on: "{{ states(heat_pump) not in ['off', 'unavailable', 'unknown'] }}"
-              # Hystérésis : on coupe sous le seuil, on ne relance qu'à seuil + 1 °C.
-              outside_lockout: >
-                {{ outside_temp < (summer_min_outside_temp | float) + (0 if heat_pump_is_on else 1) }}
-              # Les branches rendent {{ true }} / {{ false }} (et non `true` / `false` en
-              # texte brut) pour que HA les parse en booléens : une chaîne "false" serait
-              # truthy et inverserait la décision.
-              should_cool: >
-                {% if not is_state(anybody_home, 'on') %} {{ false }}
-                {% elif outside_lockout %} {{ false }}
-                {% elif inside_temp >= (summer_target_temp | float) + cool_on_margin %} {{ true }}
-                {% elif inside_temp <= (summer_target_temp | float) - cool_off_margin %} {{ false }}
-                {% else %} {{ heat_pump_is_on }}
-                {% endif %}
-
-          # Aux thermostats : pin au floor en mode été (jamais de chauffage)
+        - variables:
+            night_hp: "{{ outside_temp >= (min_outside_temp | float)\n   and outside_temp
+              < (night_hp_below | float) + (1 if heat_pump_is_on else 0) }}\n"
+        - if:
+          - condition: template
+            value_template: '{{ night_hp }}'
+          then:
+          - alias: Thermopompe à la consigne de nuit
+            service: climate.set_temperature
+            target:
+              entity_id: '{{ heat_pump }}'
+            data:
+              temperature: '{{ night_hp_temp }}'
+              hvac_mode: heat
+          - delay:
+              seconds: 2
+          - if:
+            - condition: template
+              value_template: '{{ state_attr(heat_pump, ''fan_mode'') != fan_mode
+                }}'
+            then:
+            - service: climate.set_fan_mode
+              target:
+                entity_id: '{{ heat_pump }}'
+              data:
+                fan_mode: '{{ fan_mode }}'
+          - alias: Auxiliaires en secours
+            service: climate.set_temperature
+            target:
+              entity_id: '{{ aux_thermostats }}'
+            data:
+              temperature: '{{ night_aux_backup }}'
+          else:
+          - service: climate.turn_off
+            target:
+              entity_id: '{{ heat_pump }}'
           - service: climate.set_temperature
             target:
-              entity_id: "{{ aux_thermostats }}"
+              entity_id: '{{ aux_thermostats }}'
             data:
-              temperature: "{{ aux_summer_floor }}"
-
-          - if:
-              - condition: template
-                value_template: "{{ not should_cool }}"
-            then:
-              - service: climate.turn_off
-                target:
-                  entity_id: "{{ heat_pump }}"
-            else:
-              - service: climate.set_temperature
-                target:
-                  entity_id: "{{ heat_pump }}"
-                data:
-                  temperature: "{{ summer_target_temp }}"
-                  hvac_mode: cool
-
-              - delay:
-                  seconds: 2
-              - condition: template
-                value_template: "{{ state_attr(heat_pump, 'fan_mode') != fan_mode }}"
-              - service: climate.set_fan_mode
-                target:
-                  entity_id: "{{ heat_pump }}"
-                data:
-                  fan_mode: "{{ fan_mode }}"
-
-      # ===================== WINTER MODE (logique originale, intacte) =====================
+              temperature: '{{ away_night_temp }}'
       - conditions:
-          - condition: template
-            value_template: "{{ not is_summer and trigger.id in winter_trigger_ids }}"
+        - condition: template
+          value_template: '{{ outside_temp < min_outside_temp }}'
         sequence:
-          - choose:
-              # CASE 1: Too cold for heat pump
-              - conditions:
-                  - condition: template
-                    value_template: "{{ outside_temp < min_outside_temp }}"
-                sequence:
-                  - service: climate.turn_off
-                    target:
-                      entity_id: "{{ heat_pump }}"
-                  - service: climate.set_temperature
-                    target:
-                      entity_id: "{{ aux_thermostats }}"
-                    data:
-                      temperature: "{{ effective_target_temp + 0.5 }}"
-
-              # CASE 2: Normal operation (heat pump active)
-              - conditions:
-                  - condition: template
-                    value_template: "{{ outside_temp >= min_outside_temp }}"
-                sequence:
-                  - service: climate.set_temperature
-                    target:
-                      entity_id: "{{ heat_pump }}"
-                    data:
-                      temperature: "{{ effective_target_temp }}"
-                      hvac_mode: heat
-
-                  - delay:
-                      seconds: 2
-                  - condition: template
-                    value_template: "{{ state_attr(heat_pump, 'fan_mode') != fan_mode }}"
-                  - service: climate.set_fan_mode
-                    target:
-                      entity_id: "{{ heat_pump }}"
-                    data:
-                      fan_mode: "{{ fan_mode }}"
-
-                  # Aux thermostats follow heat pump temp - 2 if heating
-                  - choose:
-                      - conditions:
-                          - condition: template
-                            value_template: "{{ heat_pump_state == 'heating' }}"
-                        sequence:
-                          - service: climate.set_temperature
-                            target:
-                              entity_id: "{{ aux_thermostats }}"
-                            data:
-                              temperature: "{{ heat_pump_temp - 2 }}"
-                      - conditions:
-                          - condition: template
-                            value_template: "{{ heat_pump_state != 'heating' }}"
-                        sequence:
-                          - service: climate.set_temperature
-                            target:
-                              entity_id: "{{ aux_thermostats }}"
-                            data:
-                              temperature: "{{ (state_attr(heat_pump, 'temperature') | float(effective_target_temp)) - 2 }}"
+        - service: climate.turn_off
+          target:
+            entity_id: '{{ heat_pump }}'
+        - service: climate.set_temperature
+          target:
+            entity_id: '{{ aux_thermostats }}'
+          data:
+            temperature: '{{ target_temp + 0.5 }}'
+      - conditions:
+        - condition: template
+          value_template: '{{ outside_temp >= min_outside_temp }}'
+        sequence:
+        - service: climate.set_temperature
+          target:
+            entity_id: '{{ heat_pump }}'
+          data:
+            temperature: '{{ target_temp }}'
+            hvac_mode: heat
+        - delay:
+            seconds: 2
+        - alias: Mode ventilateur (si différent)
+          if:
+          - condition: template
+            value_template: '{{ state_attr(heat_pump, ''fan_mode'') != fan_mode }}'
+          then:
+          - service: climate.set_fan_mode
+            target:
+              entity_id: '{{ heat_pump }}'
+            data:
+              fan_mode: '{{ fan_mode }}'
+        - alias: Auxiliaires en suiveur à consigne thermopompe −2 °C
+          service: climate.set_temperature
+          target:
+            entity_id: '{{ aux_thermostats }}'
+          data:
+            temperature: '{{ (state_attr(heat_pump, ''temperature'') | float(target_temp))
+              - 2 }}'

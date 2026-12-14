@@ -130,6 +130,27 @@
             "icon": "mdi:wrench",
             "cards": [
               {
+                "type": "horizontal-stack",
+                "cards": [
+                  {
+                    "type": "custom:bubble-card",
+                    "card_type": "button",
+                    "button_type": "switch",
+                    "entity": "input_boolean.guest_mode",
+                    "name": "Guest mode",
+                    "icon": "mdi:account-group"
+                  },
+                  {
+                    "type": "custom:bubble-card",
+                    "card_type": "button",
+                    "button_type": "switch",
+                    "entity": "input_boolean.climate_summer_mode",
+                    "name": "Summer mode",
+                    "icon": "mdi:white-balance-sunny"
+                  }
+                ]
+              },
+              {
                 "type": "entities",
                 "title": "System Info",
                 "show_header_toggle": false,

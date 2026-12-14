@@ -6,82 +6,58 @@
     input:
       hue_device: eba9d8b4257ce13c892979b9e850a7fb
       Power_Press:
-      - choose:
-        - conditions:
-          - condition: state
-            entity_id: light.bedroom_2
-            state: 'off'
-          sequence:
-          - action: hue.activate_scene
-            metadata: {}
-            data:
-              transition: 1
-              dynamic: true
-            target:
-              entity_id: scene.bedroom_natural_light
-        default:
+      - if:
+        - condition: light.is_on
+          target:
+            area_id: bedroom
+          options:
+            behavior: any
+        then:
         - action: light.turn_off
-          metadata: {}
+          target:
+            area_id: bedroom
           data:
-            transition: 2
+            transition: 1
+        else:
+        - action: light.turn_on
           target:
             entity_id:
-            - light.bedroom_2
-            - light.upstairs_bathroom_open_closet
-            - light.bedroom_closed_closet
+            - light.eric_bedside_table
+            - light.caro_bedside_table
+          data:
+            transition: 1
       Up_Press:
-      - if:
-        - condition: state
-          entity_id: cover.bot_curtains
-          state:
-          - opening
-        then:
-        - target:
-            entity_id: cover.bot_curtains
-          action: cover.stop_cover
-          data: {}
-        else:
-        - action: cover.open_cover
-          target:
-            entity_id:
-            - cover.bot_curtains
-          data: {}
-      Down_Press:
-      - if:
-        - condition: state
-          entity_id: cover.bot_curtains
-          state: closing
-        then:
-        - target:
-            entity_id: cover.bot_curtains
-          action: cover.stop_cover
-          data: {}
-        else:
-        - target:
-            entity_id: cover.bot_curtains
-          action: cover.close_cover
-          data: {}
-      Hue_Press:
-      - action: light.turn_on
-        metadata: {}
-        data:
-          transition: 1
-          brightness_pct: 100
+      - action: cover.open_cover
         target:
-          area_id: bedroom
+          entity_id: cover.bot_curtains
+        data: {}
+      Down_Press:
+      - action: cover.close_cover
+        target:
+          entity_id: cover.bot_curtains
+        data: {}
+      Hue_Press: []
       Down_Short_Release: []
       Down_Repeat: []
       Up_Short_Release: []
       Up_Repeat: []
       Hue_Long_Release: []
+      Power_Short_Release: []
+      Hue_Short_Release:
+      - action: select.select_next
+        target:
+          entity_id: select.bedroom_bedroom_scene
+        data:
+          cycle: true
+      Power_Long_Release: []
 - id: '1754713870026'
   alias: Turn off all when going to bed
   description: ''
   triggers:
   - trigger: state
     entity_id:
-    - sensor.eric_phone_battery_state
-    to: charging
+    - binary_sensor.eric_is_sleeping
+    to: 'on'
     id: charger
   - trigger: state
     entity_id:
@@ -93,8 +69,8 @@
     after: '22:00:00'
     before: 02:00:00
   - condition: state
-    entity_id: sensor.eric_phone_battery_state
-    state: charging
+    entity_id: binary_sensor.eric_is_sleeping
+    state: 'on'
   - condition: or
     conditions:
     - condition: state
@@ -114,9 +90,9 @@
   mode: single
 - id: '1755658280925'
   alias: Sync heat with lights
-  description: Monte la consigne du cinema quand la lumiere s'allume apres le coucher
-    du soleil. Neutralisee en mode ete pour ne jamais chauffer pendant que la thermopompe
-    climatise.
+  description: Monte la consigne du cinema a 20 C quand la lumiere s'allume apres
+    le coucher du soleil. Neutralisee en mode ete pour ne jamais chauffer pendant
+    que la thermopompe climatise.
   triggers:
   - trigger: state
     entity_id:
@@ -154,7 +130,7 @@
         - action: climate.set_temperature
           metadata: {}
           data:
-            temperature: 21.5
+            temperature: 20
           target:
             area_id: theatre
         alias: Crank up heat
@@ -173,12 +149,12 @@
         - action: climate.set_temperature
           metadata: {}
           data:
-            temperature: 20
+            temperature: 17
           target:
             area_id: theatre
   mode: single
 - id: '1755658699501'
-  alias: Motion (5 min before sunset, 1h after)
+  alias: Motion
   description: ''
   triggers:
   - trigger: state
@@ -205,25 +181,58 @@
     - condition: trigger
       id:
       - lights_on
-    - condition: state
-      entity_id: light.bedroom_2
-      state:
-      - 'off'
-      for:
-        hours: 0
-        minutes: 1
-        seconds: 0
+    - condition: and
+      conditions:
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: binary_sensor.caro_is_sleeping
+          state: 'on'
+      - condition: state
+        entity_id: light.bedroom_2
+        state:
+        - 'off'
+        for:
+          hours: 0
+          minutes: 3
+          seconds: 0
+    - condition: and
+      conditions:
+      - condition: state
+        entity_id: binary_sensor.caro_is_sleeping
+        state: 'on'
+      - condition: state
+        entity_id: light.bedroom_2
+        state:
+        - 'off'
+        for:
+          hours: 0
+          minutes: 20
+          seconds: 0
     - condition: state
       entity_id: light.bedroom_2
       state: 'on'
+  - condition: or
+    conditions:
+    - condition: trigger
+      id:
+      - motion
+    - condition: not
+      conditions:
+      - condition: time
+        after: '18:00:00'
+        before: 02:00:00
+      - condition: state
+        entity_id: binary_sensor.caro_is_sleeping
+        state: 'on'
   actions:
   - if:
     - condition: time
       after: '18:00:00'
       before: 02:00:00
     - condition: state
-      entity_id: sensor.caro_phone_battery_state
-      state: charging
+      entity_id: binary_sensor.caro_is_sleeping
+      state: 'on'
     then:
     - if:
       - condition: state
@@ -235,6 +244,23 @@
         data:
           transition: 5
           brightness_pct: 22
+        target:
+          entity_id: light.eric_bedside_table
+    - delay:
+        hours: 0
+        minutes: 1
+        seconds: 0
+        milliseconds: 0
+    - if:
+      - condition: numeric_state
+        entity_id: light.eric_bedside_table
+        attribute: brightness
+        below: 65
+      then:
+      - action: light.turn_off
+        metadata: {}
+        data:
+          transition: 5
         target:
           entity_id: light.eric_bedside_table
     else:
@@ -254,11 +280,22 @@
             transition: 1
           target:
             entity_id: scene.bedroom_natural_light
-      - delay:
-          hours: 1
-          minutes: 0
-          seconds: 0
-          milliseconds: 0
+      - if:
+        - condition: time
+          after: 09:30:00
+          before: '19:00:00'
+        then:
+        - delay:
+            hours: 0
+            minutes: 5
+            seconds: 0
+            milliseconds: 0
+        else:
+        - delay:
+            hours: 1
+            minutes: 0
+            seconds: 0
+            milliseconds: 0
       - action: light.turn_off
         metadata: {}
         data:
@@ -364,7 +401,7 @@
             - climate.eric_s_office_thermostat
             - climate.theatre_thermostat
           data:
-            temperature: 19
+            temperature: 17
   mode: single
 - id: '1755723366418'
   alias: Hidden 3-buttons remote + 1
@@ -547,56 +584,6 @@
             area_id: bedroom
   mode: parallel
   max: 10
-- id: '1756351726973'
-  alias: Motion off after 45min after sunset
-  description: ''
-  triggers:
-  - trigger: state
-    entity_id:
-    - binary_sensor.theatre_motion_sensor
-    to: 'off'
-    for:
-      hours: 0
-      minutes: 45
-      seconds: 0
-  - trigger: state
-    entity_id:
-    - media_player.theatre_tv
-    from:
-    - playing
-    for:
-      hours: 0
-      minutes: 45
-      seconds: 0
-  conditions:
-  - condition: sun
-    after: sunset
-    before: sunrise
-  - condition: state
-    entity_id: binary_sensor.theatre_motion_sensor
-    state: 'off'
-    for:
-      hours: 0
-      minutes: 45
-      seconds: 0
-  - condition: or
-    conditions:
-    - condition: state
-      entity_id: media_player.theatre_tv
-      state:
-      - 'off'
-    - condition: state
-      entity_id: media_player.theatre_tv
-      state:
-      - idle
-  actions:
-  - action: light.turn_off
-    metadata: {}
-    data:
-      transition: 5
-    target:
-      area_id: theatre
-  mode: single
 - id: '1757204962690'
   alias: Show outside temperature on thermostats
   description: ''
@@ -607,7 +594,7 @@
       thermostats:
       - 6cac62494ac9c1f73ab0bab89f83e3d2
       - 83eb981d39bcce2114b24b1630994074
-      - ae632394cc0506da5e99eed1e5885bc0
+      - f75b0b62e32d27ae6e986e74076d3dd9
       - 54e5c6a92f5b996aeb4875a3fce1f411
       - b0f91e9fca55faafdfaa7d489d4794fd
 - id: '1757464873639'
@@ -652,6 +639,10 @@
     entity_id:
     - media_player.theatre_tv
     to:
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 5
   conditions: []
   actions:
   - choose:
@@ -689,7 +680,7 @@
       data: {}
       target:
         entity_id: light.sync_box
-  mode: single
+  mode: restart
 - id: '1758600795981'
   alias: Sync box reset
   description: ''
@@ -960,23 +951,6 @@
     target:
       area_id: kitchen
   mode: single
-- id: '1759450285307'
-  alias: Lights off after 1h30am
-  description: ''
-  triggers:
-  - trigger: time
-    at: 01:30:00
-  conditions:
-  - condition: state
-    entity_id: light.outside_outlet
-    state: 'on'
-  actions:
-  - action: light.turn_off
-    metadata: {}
-    data: {}
-    target:
-      entity_id: light.outside_outlet
-  mode: single
 - id: '1759495948382'
   alias: Open curtains when lights are turned on in the morning
   description: ''
@@ -998,68 +972,145 @@
   mode: single
 - id: '1759638483935'
   alias: Turn up heat while lights are on
-  description: Monte la consigne du bureau quand la lumiere est allumee en semaine.
-    Neutralisee en mode ete pour ne jamais chauffer pendant que la thermopompe climatise.
+  description: 'Bureau d''Eric : la consigne monte à 21,5 °C uniquement au premier
+    allumage de la lumière du bureau de la journée, en semaine, si Eric est à la maison.
+    Consigne de base 18 °C en semaine de 7 h à 18 h (préchauffage à 7 h), 16 °C la
+    nuit et la fin de semaine. Retour à la consigne de base quand la lumière s''éteint
+    (2 min) ou quand la porte de l''atelier s''ouvre ; à 18 h, passage à 16 °C si
+    la lumière est éteinte. Neutralisée en mode été.'
   triggers:
-  - trigger: state
-    entity_id:
+  - entity_id:
     - light.office
     from: 'off'
+    id: Lumiere allumee
     to: 'on'
-    id: Turn on
-  - trigger: state
-    entity_id:
+    trigger: state
+  - entity_id:
     - light.office
-    from:
-    - 'on'
-    to:
-    - 'off'
     for:
       hours: 0
       minutes: 2
       seconds: 0
-    id: 'Off'
+    from: 'on'
+    id: Lumiere eteinte
+    to: 'off'
+    trigger: state
+  - id: Porte atelier ouverte
+    target:
+      entity_id: binary_sensor.door_sensor_contact
+    trigger: door.opened
+  - at: 07:00:00
+    id: Prechauffage matin
+    trigger: time
+  - at: '18:00:00'
+    id: Fin de journee
+    trigger: time
   conditions:
   - condition: state
     entity_id: input_boolean.climate_summer_mode
-    state: 'off'
-    note: En ete la plinthe du bureau est epinglee a 16 C par l'automation 'Plancher
+    note: En été la plinthe du bureau est épinglée à 16 C par l'automation 'Plancher
       des plinthes en mode ete'.
-  - condition: state
-    entity_id: person.eric
-    state: home
-  - condition: time
-    weekday:
-    - mon
-    - tue
-    - wed
-    - thu
-    - fri
+    state: 'off'
   actions:
   - choose:
-    - conditions:
+    - alias: 'Premier allumage du jour en semaine, Eric à la maison : 21,5 °C'
+      conditions:
       - condition: trigger
         id:
-        - Turn on
+        - Lumiere allumee
+      - condition: state
+        entity_id: person.eric
+        state: home
+      - condition: time
+        weekday:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+      - alias: Pas encore monté aujourd'hui
+        condition: template
+        value_template: '{{ states(''input_datetime.bureau_eric_derniere_montee_du_chauffage'')
+          != now().date() | string }}'
       sequence:
       - action: climate.set_temperature
-        metadata: {}
         data:
-          temperature: 22
+          temperature: 21.5
         target:
           area_id: eric_office
-    - conditions:
+      - action: input_datetime.set_datetime
+        data:
+          date: '{{ now().date() }}'
+        target:
+          entity_id: input_datetime.bureau_eric_derniere_montee_du_chauffage
+    - alias: 'Préchauffage 7 h en semaine, Eric à la maison : 18 °C'
+      conditions:
       - condition: trigger
         id:
-        - 'Off'
+        - Prechauffage matin
+      - condition: state
+        entity_id: person.eric
+        state: home
+      - condition: time
+        weekday:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+      - condition: state
+        entity_id: light.office
+        state: 'off'
       sequence:
       - action: climate.set_temperature
-        metadata: {}
         data:
-          temperature: 20
+          temperature: 18
         target:
           area_id: eric_office
-  mode: single
+    - alias: '18 h, lumière éteinte : 16 °C'
+      conditions:
+      - condition: trigger
+        id:
+        - Fin de journee
+      - condition: state
+        entity_id: light.office
+        state: 'off'
+      sequence:
+      - action: climate.set_temperature
+        data:
+          temperature: 16
+        target:
+          area_id: eric_office
+    - alias: 'Lumière éteinte ou porte de l''atelier ouverte : consigne de base'
+      conditions:
+      - condition: trigger
+        id:
+        - Lumiere eteinte
+        - Porte atelier ouverte
+      sequence:
+      - else:
+        - action: climate.set_temperature
+          data:
+            temperature: 16
+          target:
+            area_id: eric_office
+        if:
+        - after: 07:00:00
+          before: '18:00:00'
+          condition: time
+          weekday:
+          - mon
+          - tue
+          - wed
+          - thu
+          - fri
+        then:
+        - action: climate.set_temperature
+          data:
+            temperature: 18
+          target:
+            area_id: eric_office
+  mode: queued
 - id: '1760366605928'
   alias: Smart climate controller
   description: ''
@@ -1072,7 +1123,7 @@
       - climate.living_room_thermostat
       - climate.dining_room_thermostat
       outside_temp_sensor: sensor.outside_temperature
-      min_outside_temp: -13
+      min_outside_temp: -15
       target_temp: 20
       away_night_temp: 18
       anybody_home: binary_sensor.anybody
@@ -1082,71 +1133,9 @@
       summer_target_temp: 23
       summer_min_outside_temp: 19
       aux_summer_floor: 16
-- id: '1760485855717'
-  alias: Light on when opening workshop door
-  description: ''
-  triggers:
-  - trigger: state
-    entity_id:
-    - binary_sensor.door_sensor_contact
-    to: 'on'
-  conditions:
-  - condition: state
-    entity_id: input_boolean.escape_v2_active
-    state: 'off'
-  actions:
-  - action: light.turn_on
-    metadata: {}
-    data: {}
-    target:
-      entity_id: light.office
-  mode: single
-- id: '1760535371073'
-  alias: Motion off after 5min before sunset
-  description: ''
-  triggers:
-  - trigger: state
-    entity_id:
-    - binary_sensor.theatre_motion_sensor
-    to: 'off'
-    for:
-      hours: 0
-      minutes: 5
-      seconds: 0
-  - trigger: state
-    entity_id:
-    - media_player.theatre_tv
-    from:
-    - playing
-    for:
-      hours: 0
-      minutes: 5
-      seconds: 0
-  conditions:
-  - condition: sun
-    after: sunrise
-    before: sunset
-  - condition: state
-    entity_id: binary_sensor.theatre_motion_sensor
-    state: 'off'
-    for:
-      hours: 0
-      minutes: 5
-      seconds: 0
-  - condition: not
-    conditions:
-    - condition: state
-      entity_id: media_player.theatre_tv
-      state:
-      - playing
-  actions:
-  - action: light.turn_off
-    metadata: {}
-    data:
-      transition: 5
-    target:
-      area_id: theatre
-  mode: single
+      night_hp_below_outside_temp: 0
+      night_heat_pump_temp: 18
+      night_aux_backup_temp: 16
 - id: '1760560959850'
   alias: Send notification if a door opens when away
   description: ''
@@ -1178,8 +1167,8 @@
   triggers:
   - trigger: state
     entity_id:
-    - sensor.eric_phone_battery_state
-    to: charging
+    - binary_sensor.eric_is_sleeping
+    to: 'on'
     id: charger
   conditions:
   - condition: time
@@ -1216,57 +1205,86 @@
       after: '10:00:00'
       before: '20:00:00'
   actions:
-  - if:
-    - condition: sun
-      before: sunset
-      after: sunrise
+  - alias: Caro couchée → lumière à 10 %
+    if:
+    - condition: time
+      after: '21:00:00'
+      before: 07:00:00
+    - condition: state
+      entity_id: binary_sensor.caro_is_sleeping
+      state: 'on'
     then:
     - action: light.turn_on
       metadata: {}
       data:
         transition: 1
-        brightness_pct: 100
+        brightness_pct: 10
       target:
         entity_id: light.hallway_lights
+    - delay:
+        hours: 0
+        minutes: 5
+        seconds: 0
+        milliseconds: 0
+    - action: light.turn_off
+      metadata: {}
+      data:
+        transition: 3
+      target:
+        entity_id:
+        - light.hallway_lights
     else:
-    - action: light.turn_on
+    - if:
+      - condition: sun
+        before: sunset
+        after: sunrise
+      then:
+      - action: light.turn_on
+        metadata: {}
+        data:
+          transition: 1
+          brightness_pct: 100
+        target:
+          entity_id: light.hallway_lights
+      else:
+      - action: light.turn_on
+        metadata: {}
+        data:
+          transition: 1
+          brightness_pct: 70
+        target:
+          entity_id: light.hallway_lights
+      - action: light.turn_on
+        metadata: {}
+        data:
+          transition: 1
+          color_temp_kelvin: 2700
+        target:
+          entity_id: light.motion_light
+    - delay:
+        hours: 0
+        minutes: 5
+        seconds: 0
+        milliseconds: 0
+    - action: light.turn_off
       metadata: {}
       data:
-        transition: 1
-        brightness_pct: 70
+        transition: 3
       target:
-        entity_id: light.hallway_lights
-    - action: light.turn_on
+        entity_id:
+        - light.hallway_lights
+    - delay:
+        hours: 0
+        minutes: 2
+        seconds: 0
+        milliseconds: 0
+    - action: light.turn_off
       metadata: {}
       data:
-        transition: 1
-        color_temp_kelvin: 2700
+        transition: 3
       target:
-        entity_id: light.motion_light
-  - delay:
-      hours: 0
-      minutes: 5
-      seconds: 0
-      milliseconds: 0
-  - action: light.turn_off
-    metadata: {}
-    data:
-      transition: 3
-    target:
-      entity_id:
-      - light.hallway_lights
-  - delay:
-      hours: 0
-      minutes: 2
-      seconds: 0
-      milliseconds: 0
-  - action: light.turn_off
-    metadata: {}
-    data:
-      transition: 3
-    target:
-      entity_id:
-      - light.motion_light
+        entity_id:
+        - light.motion_light
   mode: restart
 - id: '1761456373751'
   alias: Sync front yard lights
@@ -1368,13 +1386,27 @@
       after: '10:00:00'
       before: '20:00:00'
   actions:
-  - action: light.turn_on
-    metadata: {}
-    data:
-      transition: 1
-      brightness_pct: 100
-    target:
-      area_id: downstairs_hallway
+  - if:
+    - condition: time
+      after: '22:30:00'
+      before: 04:00:00
+    then:
+    - action: light.turn_on
+      metadata: {}
+      data:
+        transition: 1
+        brightness_pct: 10
+      target:
+        area_id: downstairs_hallway
+    else:
+    - action: light.turn_on
+      metadata: {}
+      data:
+        transition: 1
+        brightness_pct: 100
+      target:
+        area_id: downstairs_hallway
+    note: Dim to 10% overnight (22:30-04:00), full brightness otherwise.
   - wait_for_trigger:
     - trigger: state
       entity_id:
@@ -1463,6 +1495,7 @@
     data:
       transition: 1
       brightness_pct: 100
+      color_temp_kelvin: 6500
     target:
       area_id: upstairs_bathroom
   - delay:
@@ -1502,17 +1535,69 @@
   mode: single
 - id: '1766619133791'
   alias: Heat intervals
-  description: ''
-  use_blueprint:
-    path: ericmatte/old/heat_intervals.yaml
-    input:
-      high_temp: 21
-      time_high_1: 07:00:00
-      time_low_1: 09:00:00
-      time_high_2: '22:00:00'
-      time_low_2: '23:15:00'
-      climate_target:
-        entity_id: climate.bedroom_thermostat
+  description: 'Chambre : 21 °C de 7 h à 9 h et de 22 h à 23 h 15 (habillage/coucher),
+    17 °C le jour (9 h - 22 h, chambre vide), 19 °C la nuit. Neutralisée en mode été
+    (plinthe épinglée à 16 °C par ''Plancher des plinthes en mode ete'') et quand
+    la maison est vide (Away mode met 17 °C). Remplace l''ancien blueprint heat_intervals
+    qui n''avait qu''une seule consigne basse.'
+  triggers:
+  - at: 07:00:00
+    id: matin
+    trigger: time
+    enabled: false
+  - at: 09:00:00
+    id: jour
+    trigger: time
+  - at: '22:00:00'
+    id: coucher
+    trigger: time
+  - at: '23:15:00'
+    id: nuit
+    trigger: time
+  conditions:
+  - condition: state
+    entity_id: input_boolean.climate_summer_mode
+    state: 'off'
+  - condition: state
+    entity_id: binary_sensor.anybody
+    state: 'on'
+  actions:
+  - choose:
+    - alias: 'Matin et coucher : 21 °C'
+      conditions:
+      - condition: trigger
+        id:
+        - matin
+        - coucher
+      sequence:
+      - action: climate.set_temperature
+        data:
+          temperature: 21
+        target:
+          entity_id: climate.bedroom_thermostat
+    - alias: 'Jour, chambre vide : 17 °C'
+      conditions:
+      - condition: trigger
+        id:
+        - jour
+      sequence:
+      - action: climate.set_temperature
+        data:
+          temperature: 17
+        target:
+          entity_id: climate.bedroom_thermostat
+    - alias: 'Nuit : 19 °C'
+      conditions:
+      - condition: trigger
+        id:
+        - nuit
+      sequence:
+      - action: climate.set_temperature
+        data:
+          temperature: 19
+        target:
+          entity_id: climate.bedroom_thermostat
+  mode: single
 - id: '1767202020661'
   alias: Vacation mode
   description: Automating lights while we are out.
@@ -1606,92 +1691,6 @@
       transition: 1
       brightness_pct: 100
   mode: single
-- id: '1768185894945'
-  alias: Phone call
-  description: ''
-  triggers:
-  - domain: mqtt
-    device_id: 8317fbc3ea314ec40186f0d8ec39998d
-    type: action
-    subtype: single
-    trigger: device
-    id: single press
-  conditions:
-  - condition: state
-    entity_id: input_boolean.escape_v2_active
-    state: 'off'
-  actions:
-  - action: assist_satellite.ask_question
-    metadata: {}
-    data:
-      preannounce: false
-      entity_id: assist_satellite.192_168_0_160
-      answers:
-      - id: 'yes'
-        sentences:
-        - 'yes'
-        - oui
-      - id: 'no'
-        sentences:
-        - 'no'
-        - non
-      question: Oui allô! Est-ce que je parle à Mike? Es-tu prêt pour une aventure
-        des plus extraordinaire? Super, je te demanderai de raccrocher le téléphone,
-        et la lumière te guidera. Trouves les lettres cacher et le trésor sera à toi.
-        À chaque lettre trouvé, entre le bon nombre sur le téléphone. Bonne chance!
-    response_variable: answer
-  - if:
-    - condition: template
-      value_template: '{{ answer.id == ''yes'' }}'
-    then:
-    - action: media_player.volume_set
-      metadata: {}
-      target:
-        entity_id: media_player.sonos
-      data:
-        volume_level: 0.5
-    - action: media_player.play_media
-      metadata: {}
-      target:
-        entity_id: media_player.sonos
-      data:
-        media:
-          media_content_id: media-source://media_source/local/Never Gonna Give You
-            Up.mp3
-          media_content_type: audio/mpeg
-          metadata:
-            title: Never Gonna Give You Up.mp3
-            thumbnail:
-            media_class: music
-            children_media_class:
-            navigateIds:
-            - {}
-            - media_content_type: app
-              media_content_id: media-source://media_source
-            browse_entity_id: media_player.sonos
-        enqueue: play
-    - action: light.turn_on
-      metadata: {}
-      target:
-        entity_id:
-        - light.left_floor_lamp
-        - light.right_floor_lamp
-      data:
-        rgb_color:
-        - 0
-        - 255
-        - 255
-        brightness_pct: 70
-        transition: 2
-    else:
-    - action: assist_satellite.announce
-      metadata: {}
-      target:
-        entity_id: assist_satellite.192_168_0_160
-      data:
-        preannounce: false
-        message: Pas de problème, à une prochaine fois alors!
-  mode: restart
 - id: '1768618057000'
   alias: Escape room - Part 2
   description: ''
@@ -2524,13 +2523,19 @@
   mode: single
 - id: '1775093882455'
   alias: Motion
-  description: ''
+  description: Allume le bureau quand on y entre (présence, porte du bureau ou porte
+    de l'atelier). Inactive pendant l'escape room.
   triggers:
   - trigger: state
     entity_id:
     - binary_sensor.office_motion_presence
     to:
     - 'on'
+  - trigger: door.opened
+    target:
+      entity_id:
+      - binary_sensor.office_door_contact
+      - binary_sensor.door_sensor_contact
   conditions:
   - condition: state
     entity_id: binary_sensor.everybody_is_sleeping
@@ -2569,13 +2574,46 @@
     - condition: time
       after: '10:00:00'
       before: '20:00:00'
+  - condition: state
+    entity_id: input_boolean.escape_v2_active
+    state: 'off'
   actions:
-  - action: light.turn_on
-    metadata: {}
-    data:
-      brightness_pct: 100
-    target:
-      entity_id: light.office
+  - if:
+    - condition: time
+      after: '22:30:00'
+      before: 04:00:00
+    then:
+    - action: light.turn_on
+      metadata: {}
+      data: {}
+      target:
+        entity_id: light.auxiliary_lamp
+    - wait_for_trigger:
+      - trigger: state
+        entity_id:
+        - binary_sensor.office_motion_presence
+        from:
+        - 'on'
+      continue_on_timeout: true
+    - delay:
+        hours: 0
+        minutes: 1
+        seconds: 0
+        milliseconds: 0
+    - action: light.turn_off
+      metadata: {}
+      data:
+        transition: 1
+      target:
+        entity_id: light.auxiliary_lamp
+    else:
+    - action: light.turn_on
+      metadata: {}
+      data:
+        brightness_pct: 100
+      target:
+        entity_id: light.office
+    note: Overnight (22:30-04:00) only the auxiliary lamp; main office light otherwise.
   mode: restart
 - id: '1776202142206'
   alias: Toggle heat pump
@@ -2609,6 +2647,23 @@
         - Single click
       sequence:
       - if:
+        - condition: state
+          entity_id: switch.dehumidifier
+          state: 'on'
+        then:
+        - action: scene.turn_on
+          target:
+            entity_id: scene.normal
+        else:
+        - action: scene.turn_on
+          target:
+            entity_id: scene.noel
+    - conditions:
+      - condition: trigger
+        id:
+        - Double click
+      sequence:
+      - if:
         - condition: climate.is_on
           target:
             entity_id: climate.heat_pump
@@ -2636,11 +2691,26 @@
           target:
             entity_id: tts.home_assistant_cloud
         else:
-        - action: climate.turn_on
-          metadata: {}
-          target:
-            entity_id: climate.heat_pump
-          data: {}
+        - alias: Allumer en cool ou heat selon le mode ete
+          note: Summer mode on -> climatisation, off -> chauffage
+          if:
+          - condition: state
+            entity_id: input_boolean.climate_summer_mode
+            state: 'on'
+          then:
+          - action: climate.set_hvac_mode
+            metadata: {}
+            target:
+              entity_id: climate.heat_pump
+            data:
+              hvac_mode: cool
+          else:
+          - action: climate.set_hvac_mode
+            metadata: {}
+            target:
+              entity_id: climate.heat_pump
+            data:
+              hvac_mode: heat
         - action: media_player.volume_set
           target:
             entity_id: media_player.sonos
@@ -2651,15 +2721,16 @@
           target:
             entity_id: tts.home_assistant_cloud
           data:
-            cache: true
+            cache: false
             media_player_entity_id: media_player.sonos
-            message: Allumage de la thermopompe en mode {{ 'intense' if state_attr('climate.heat_pump',
+            message: Allumage de la thermopompe en {{ 'climatisation' if is_state('input_boolean.climate_summer_mode',
+              'on') else 'chauffage' }}, mode {{ 'intense' if state_attr('climate.heat_pump',
               'fan_mode') == 'high' else 'auto' }}
             language: fr-CA
     - conditions:
       - condition: trigger
         id:
-        - Double click
+        - Hold
       sequence:
       - if:
         - condition: state
@@ -2712,15 +2783,46 @@
   mode: single
 - id: '1777033425146'
   alias: Sync entrance with living room
-  description: ''
-  use_blueprint:
-    path: ericmatte/lights_sync.yaml
-    input:
-      lights:
-      - light.left_floor_lamp
-      - light.right_floor_lamp
-      - light.chandelier
-      extra_conditions: []
+  description: Keeps the floor lamps and the chandelier together (on/off and brightness
+    only, colors are left untouched). Physical changes on any of them sync the others;
+    the chandelier also leads when an automation changes it. App/dashboard changes
+    and this automation's own echoes are ignored.
+  triggers:
+  - entity_id:
+    - light.left_floor_lamp
+    - light.right_floor_lamp
+    - light.chandelier
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  conditions:
+  - '{% set c = trigger.to_state.context %}{{ c.user_id == none and c.id != (this.context.id
+    if this else '''') and (trigger.entity_id == ''light.chandelier'' or c.parent_id
+    == none) }}'
+  actions:
+  - else:
+    - action: light.turn_on
+      data:
+        brightness: '{{ brightness }}'
+      target:
+        entity_id: '{{ targets }}'
+    if:
+    - '{{ trigger.to_state.state == ''off'' }}'
+    then:
+    - action: light.turn_off
+      target:
+        entity_id: '{{ targets }}'
+  max_exceeded: silent
+  mode: restart
+  variables:
+    brightness: '{{ trigger.to_state.attributes.brightness | int(255) if trigger.to_state.state
+      == ''on'' else 0 }}'
+    targets: '{{ [''light.left_floor_lamp'', ''light.right_floor_lamp'', ''light.chandelier'']
+      | reject(''eq'', trigger.entity_id) | list }}'
 - id: '1779247445330'
   alias: Soil moisture alert
   description: ''
@@ -2813,11 +2915,19 @@
       id:
       - start
     then:
-    - action: switch.turn_on
-      metadata: {}
-      target:
-        entity_id: switch.dehumidifier
-      data: {}
+    - if:
+      - condition: not
+        conditions:
+        - condition: numeric_state
+          entity_id: sensor.office_motion_humidity
+          below: 55
+      then:
+      - action: switch.turn_on
+        metadata: {}
+        target:
+          entity_id: switch.dehumidifier
+        data: {}
+      note: Ne pas démarrer si l'humidité du bureau est sous 55 %
     else:
     - action: switch.turn_off
       metadata: {}
@@ -2836,7 +2946,7 @@
     below: 5
     for:
       hours: 0
-      minutes: 30
+      minutes: 50
       seconds: 0
   conditions:
   - condition: state
@@ -2844,7 +2954,7 @@
     state: 'on'
     for:
       hours: 0
-      minutes: 30
+      minutes: 50
       seconds: 0
   - condition: numeric_state
     entity_id: sensor.dehumidifier_power
@@ -2916,10 +3026,10 @@
   - action: script.mystery_suspect_speak
     data:
       suspect: gardener
-      custom_line: Hmm hmm... voyons voir... non, pas celle-là... mais où est-ce
-        que j'ai mis ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon,
-        bon... Hmm hmm... voyons voir... non, pas celle-là... mais où est-ce que j'ai
-        mis ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon, bon...
+      custom_line: Hmm hmm... voyons voir... non, pas celle-là... mais où est-ce que
+        j'ai mis ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon, bon...
+        Hmm hmm... voyons voir... non, pas celle-là... mais où est-ce que j'ai mis
+        ça, donc... hmm... ah, tiens... non, non... mmmh... bon, bon, bon...
   - action: script.mystery_suspect_speak
     data:
       suspect: butler
@@ -2933,32 +3043,6 @@
       custom_line: Parfois, la porte extérieure est verrouillée, mais vous pouvez
         toujours passer par le sous-sol. À votre place je me méfierais de lui, il
         est un peu louche, je vous l'ai dit.
-- id: mystery_knife_drawer
-  alias: Mystery - Knife drawer red herring
-  mode: single
-  triggers:
-  - trigger: state
-    entity_id: binary_sensor.knife_drawer_contact
-    to: 'on'
-  conditions:
-  - condition: state
-    entity_id: input_select.mystery_phase
-    state:
-    - investigation
-  actions:
-  - action: script.mystery_suspect_speak
-    data:
-      suspect: butler
-      custom_line: 'Un couteau manquant dans ce tiroir ? Mon Dieu... je n''y toucherais
-        jamais, voyons. Moi c''est le service, uniquement le service. Mais puisque
-        vous fouillez : c''est le Jardinier qui a pris ce couteau, je l''ai vu le
-        glisser sous son tablier en repartant. Allez donc le lui demander vous-même.
-        Il traîne souvent dehors, ou en bas dans son atelier. Je l''ai vu passer par
-        la porte-patio récemment.'
-  - action: script.mystery_guide_path
-    data:
-      lights:
-      - light.downstairs_hallway_light
 - id: mystery_auto_autopsy
   alias: Mystery - Auto autopsy
   mode: single
@@ -3195,13 +3279,13 @@
   triggers:
   - trigger: state
     entity_id:
-    - binary_sensor.closed_closet_sensor_contact
+    - binary_sensor.closed_closet_door_contact
     to:
   conditions: []
   actions:
   - if:
     - condition: state
-      entity_id: binary_sensor.closed_closet_sensor_contact
+      entity_id: binary_sensor.closed_closet_door_contact
       state:
       - 'on'
     then:
@@ -3290,7 +3374,7 @@
           }}'
       sequence:
       - variables:
-          size: '{{ trigger.payload_json.action_step_size | int(13) }}'
+          size: '{{ trigger.payload_json.get(''action_step_size'', 13) | int(13) }}'
           direction: '{{ 1 if trigger.payload_json.action == ''rotate_right'' else
             -1 }}'
           sensitivity: 1.6
@@ -3349,9 +3433,9 @@
           - climate.eric_s_office_thermostat
           - climate.theatre_thermostat
         data:
-          temperature: 20
-        note: 20 C = valeur de repli utilisee par 'Turn up heat while lights are on'
-          et 'Sync heat with lights'.
+          temperature: 17
+        note: 17 C = consigne de repli quand les lumieres sont eteintes ('Turn up
+          heat while lights are on' et 'Sync heat with lights').
   mode: single
 - id: '1785700851591'
   alias: Chandelier on when opening the front door
@@ -3396,3 +3480,294 @@
       transition: 2
   mode: single
   max_exceeded: silent
+- id: '1789559984691'
+  alias: Éteindre les lumières du bureau d'Eric quand il part
+  description: Quand Eric quitte la maison (person.eric n'est plus 'home' depuis 2
+    min), éteindre les lumières de Eric's office.
+  triggers:
+  - entity_id: person.eric
+    for:
+      minutes: 2
+    from: home
+    note: Délai de 2 min pour éviter les faux départs (GPS/Wi-Fi).
+    trigger: state
+  actions:
+  - action: light.turn_off
+    target:
+      entity_id:
+      - light.office
+      - light.auxiliary_lamp
+      - light.eric_office_hue_group
+  mode: single
+- id: '1791426054356'
+  alias: Éteindre le bureau sans présence
+  description: 'Éteint les lumières du bureau (et donc baisse la plinthe à 17 C) après
+    5 min sans présence. Jamais pendant les heures de travail (lun-ven 8h-17h) ni
+    le soir (17h-minuit) quand Eric est à la maison: le soir, les lumières restent
+    allumées après le premier mouvement et ne s''éteignent que via l''ouverture de
+    la porte du workshop (voir l''automatisation dédiée), le départ d''Eric ou minuit.
+    If someone manually turns the light back on within 2 min of an auto-off, the run
+    stays alive and blocks new auto-offs until the light is turned off, midnight,
+    or Eric leaves home.'
+  triggers:
+  - entity_id: binary_sensor.office_motion_presence
+    for:
+      minutes: 5
+    id: no_presence
+    to: 'off'
+    trigger: state
+  - at: '17:00:00'
+    id: end_of_work
+    note: Rattrape le cas où le bureau est vide depuis avant 17h.
+    trigger: time
+  conditions:
+  - attribute: current
+    condition: state
+    entity_id: automation.eteindre_le_bureau_sans_presence
+    note: 'Not already running: a run in progress means we''re in the relight window
+      or auto-off is suspended.'
+    state: 0
+  - condition: or
+    conditions:
+    - condition: state
+      entity_id: light.office
+      state: 'on'
+    - condition: state
+      entity_id: light.auxiliary_lamp
+      state: 'on'
+    - condition: state
+      entity_id: light.eric_office_hue_group
+      state: 'on'
+  - condition: state
+    entity_id: binary_sensor.office_motion_presence
+    for:
+      minutes: 5
+    state: 'off'
+  - condition: not
+    note: 'Heures de travail (lun-ven 8h-17h) ou soir (17h-minuit) avec Eric a la
+      maison: on ne ferme jamais automatiquement sur absence de presence. Le soir,
+      l''extinction passe par l''automatisation ''Éteindre le bureau le soir après
+      ouverture de la porte''.'
+    conditions:
+    - condition: state
+      entity_id: person.eric
+      state: home
+    - condition: or
+      conditions:
+      - condition: time
+        after: 08:00:00
+        before: '17:00:00'
+        weekday:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+      - condition: time
+        after: '17:00:00'
+        before: '23:59:59'
+  actions:
+  - action: light.turn_off
+    data:
+      transition: 3
+    target:
+      entity_id:
+      - light.office
+      - light.auxiliary_lamp
+      - light.eric_office_hue_group
+  - continue_on_timeout: false
+    note: 'Relight window: ends the run if nobody turns the light back on within 2
+      min.'
+    timeout:
+      minutes: 2
+    wait_for_trigger:
+    - entity_id: light.office
+      from: 'off'
+      to: 'on'
+      trigger: state
+  - condition: template
+    note: Manual relight = not caused by an automation (e.g. Motion). Otherwise end
+      the run.
+    value_template: '{{ wait.trigger.to_state.context.parent_id is none }}'
+  - note: Auto-off suspended while this wait runs. Resets on light off, midnight,
+      or Eric leaving.
+    wait_for_trigger:
+    - entity_id: light.office
+      from: 'on'
+      to: 'off'
+      trigger: state
+    - at: 00:00:00
+      trigger: time
+    - entity_id: person.eric
+      from: home
+      trigger: state
+  max_exceeded: silent
+  mode: single
+- id: '1791426055824'
+  alias: Éteindre le cinéma sans présence
+  description: Éteint la lumière du cinéma et la Sync box (et donc baisse la plinthe
+    à 17 C) après 20 min sans mouvement, sauf si la télé est allumée.
+  triggers:
+  - entity_id: binary_sensor.theatre_motion_sensor
+    for:
+      minutes: 20
+    to: 'off'
+    trigger: state
+  - entity_id: media_player.theatre_tv
+    for:
+      minutes: 20
+    note: Rattrape le cas où la télé s'éteint alors que personne ne bouge.
+    to:
+    - 'off'
+    - standby
+    - unavailable
+    trigger: state
+  conditions:
+  - condition: state
+    entity_id: light.theatre
+    state: 'on'
+  - condition: state
+    entity_id: binary_sensor.theatre_motion_sensor
+    for:
+      minutes: 20
+    state: 'off'
+  - condition: state
+    entity_id: media_player.theatre_tv
+    note: Télé allumée = on laisse la lumière.
+    state:
+    - 'off'
+    - standby
+    - unavailable
+    - unknown
+  actions:
+  - action: light.turn_off
+    data:
+      transition: 3
+    target:
+      entity_id:
+      - light.theatre
+      - light.sync_box
+  mode: restart
+- id: '1794446518168'
+  alias: Éteindre le bureau le soir après ouverture de la porte
+  description: Le soir (17h-minuit), les lumières du bureau restent allumées malgré
+    l'absence de détection de mouvement. Si la porte du workshop s'ouvre, on les éteint
+    5 min plus tard, à condition qu'aucune présence ne soit détectée à ce moment-là.
+    Ne fait rien pendant le mode escape room.
+  triggers:
+  - entity_id: binary_sensor.door_sensor_contact
+    id: door_opened
+    to: 'on'
+    trigger: state
+  conditions:
+  - after: '17:00:00'
+    before: '23:59:59'
+    condition: time
+  - condition: state
+    entity_id: input_boolean.escape_v2_active
+    state: 'off'
+  - condition: or
+    conditions:
+    - condition: state
+      entity_id: light.office
+      state: 'on'
+    - condition: state
+      entity_id: light.auxiliary_lamp
+      state: 'on'
+    - condition: state
+      entity_id: light.eric_office_hue_group
+      state: 'on'
+  actions:
+  - delay:
+      minutes: 5
+  - condition: state
+    entity_id: binary_sensor.office_motion_presence
+    state: 'off'
+  - condition: state
+    entity_id: input_boolean.escape_v2_active
+    state: 'off'
+  - action: light.turn_off
+    data:
+      transition: 3
+    target:
+      entity_id:
+      - light.office
+      - light.auxiliary_lamp
+      - light.eric_office_hue_group
+  mode: restart
+- id: '1796598408364'
+  alias: Turn off all lights with switch
+  description: Quand light.downstairs_hallway_light est éteinte à l'interrupteur (contexte
+    sans user_id ni parent_id), éteint toutes les lumières du sous-sol.
+  triggers:
+  - entity_id: light.downstairs_hallway_light
+    not_from:
+    - unavailable
+    - unknown
+    to: 'off'
+    trigger: state
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.to_state.context.user_id is none and trigger.to_state.context.parent_id
+      is none }}'
+  actions:
+  - action: light.turn_off
+    target:
+      floor_id: basement
+  mode: single
+- id: '1797280589204'
+  alias: Baseboard heating state watchdog
+  description: When a baseboard power sensor stays at full power for 5 minutes, ask
+    the Stelpro thermostat for its real operating state (Z-Wave refresh), and repeat
+    every 5 minutes until it reports idle. Prevents a missed 'idle' report from counting
+    hours of fake heating.
+  triggers:
+  - above: 0
+    entity_id: sensor.bedroom_baseboard_power
+    for:
+      minutes: 5
+    id: climate.bedroom_thermostat
+    trigger: numeric_state
+  - above: 0
+    entity_id: sensor.dining_room_baseboard_power
+    for:
+      minutes: 5
+    id: climate.dining_room_thermostat
+    trigger: numeric_state
+  - above: 0
+    entity_id: sensor.eric_s_office_baseboard_power
+    for:
+      minutes: 5
+    id: climate.eric_s_office_thermostat
+    trigger: numeric_state
+  - above: 0
+    entity_id: sensor.living_room_baseboard_power
+    for:
+      minutes: 5
+    id: climate.living_room_thermostat
+    trigger: numeric_state
+  - above: 0
+    entity_id: sensor.theatre_baseboard_power
+    for:
+      minutes: 5
+    id: climate.theatre_thermostat
+    trigger: numeric_state
+  conditions: []
+  actions:
+  - repeat:
+      sequence:
+      - action: zwave_js.refresh_value
+        data:
+          refresh_all_values: false
+        target:
+          entity_id: '{{ trigger.id }}'
+      - continue_on_timeout: true
+        timeout:
+          minutes: 5
+        wait_template: '{{ is_state(trigger.entity_id, ''0'') }}'
+      until:
+      - condition: template
+        value_template: '{{ not is_number(states(trigger.entity_id)) or states(trigger.entity_id)
+          | float(0) == 0 }}'
+  max: 5
+  mode: parallel

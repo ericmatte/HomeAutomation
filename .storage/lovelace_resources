@@ -16,12 +16,12 @@
       },
       {
         "id": "ee14736707ef4043aa0090df38cd95ef",
-        "url": "/hacsfiles/Bubble-Card/bubble-card.js?hacstag=680112919330",
+        "url": "/local/community/Bubble-Card/bubble-card.js?v=680112919343",
         "type": "module"
       },
       {
         "id": "8dfd746a2aac432ea5bb7e4f9cbd4283",
-        "url": "/hacsfiles/lovelace-auto-entities/auto-entities.js?hacstag=1677445841161",
+        "url": "/local/community/lovelace-auto-entities/auto-entities.js?v=1677445841161",
         "type": "module"
       },
       {
@@ -31,7 +31,7 @@
       },
       {
         "id": "754431aa202a48d9bcdb05d43c9151c1",
-        "url": "/hacsfiles/mini-graph-card/mini-graph-card-bundle.js?hacstag=1512800620130",
+        "url": "/local/community/mini-graph-card/mini-graph-card-bundle.js?v=1512800620130",
         "type": "module"
       },
       {
@@ -41,12 +41,12 @@
       },
       {
         "id": "146acba290af43cc8c2414f7d3cfce5a",
-        "url": "/hacsfiles/lovelace-mushroom/mushroom.js?hacstag=444350375523",
+        "url": "/local/community/lovelace-mushroom/mushroom.js?v=444350375-v5.4.0",
         "type": "module"
       },
       {
         "id": "f9945874f313478885caf7bd2970bfc6",
-        "url": "/hacsfiles/ha-atrium-dashboard/strategy.js?hacstag=1293749900140",
+        "url": "/local/community/ha-atrium-dashboard/strategy.js?v=1293749900-v2.32.0",
         "type": "module"
       },
       {
