@@ -263,8 +263,3 @@ silence, pour qu'on entende vraiment le Jardinier bricoler._
 Parfois, la porte extérieure est verrouillée, mais vous pouvez toujours passer par le sous-sol. À votre place je me méfierais de lui, il est un peu louche, je vous l'ai dit.
 ```
 
-**T26** — Quand on ouvre le tiroir à couteaux. Fausse piste.
-
-```
-Un couteau manquant dans ce tiroir ? Mon Dieu... je n'y toucherais jamais, voyons. Moi c'est le service, uniquement le service. Mais puisque vous fouillez : c'est le Jardinier qui a pris ce couteau, je l'ai vu le glisser sous son tablier en repartant. Allez donc le lui demander vous-même. Il traîne souvent dehors, ou en bas dans son atelier. Je l'ai vu passer par la porte-patio récemment.
-```
